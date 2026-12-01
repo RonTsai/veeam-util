@@ -795,6 +795,7 @@ foreach ($a in $agentJobs) {
     $repo = Add-JobRepoNode (Get-Prop $a @("BackupRepository", "TargetRepository", "DestinationOptions.BackupRepository"))
     $enabled = Get-Prop $a @("JobEnabled", "IsEnabled")
     $label = $a.Name + $(if ($enabled -eq $false) { " (disabled)" } else { "" })
+    $isClusterJob = "$(Get-Prop $a @('Type'))" -eq "FailoverCluster"
     $pgIds = @(@($a.BackupObject) | ForEach-Object { Get-IdStr (Get-Prop $_ @("Container", "ProtectionGroup")); "$(Get-Prop $_ @('ProtectionGroupId'))"; Get-IdStr $_ } |
                Where-Object { $_ -and (Test-Node $_) -and $Nodes[$_].kind -eq "agent" } | Select-Object -Unique)
     if (-not $pgIds.Count) { Add-Node "agents" "agent" "Veeam Agents" "Physical / virtual servers" @("A") | Out-Null; $pgIds = @("agents") }
@@ -806,13 +807,14 @@ foreach ($a in $agentJobs) {
             if ("$(Get-Prop $_ @('Type'))" -eq "Computer") {
                 # A computer added on its own: its protection group as location. Its name is what it was added as
                 # (an IP address, say); the console shows the host name, taken from its restore points further down
-                # A failover cluster is a "Computer" too; its BiosUuid holds its name instead of a UUID (seen on one
-                # Windows cluster in the lab, no other property tells it apart)
+                # A failover cluster is a "Computer" too: the job's Type (FailoverCluster) tells it apart. Without a
+                # Type, a BiosUuid that holds a name instead of a UUID does (seen on one Windows cluster in the lab)
                 $agPg = "$(Get-Prop $_ @('ProtectionGroupId'))"
                 $agBios = "$(Get-Prop $_ @('BiosUuid'))".ToLower()
                 $agIsUuid = $agBios -match '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'
-                $agObj = New-JobObject "$($_.Name)" $(if ($agBios -and -not $agIsUuid) { "Cluster" } else { "Computer" }) $(if ((Test-Node $agPg)) { $Nodes[$agPg].name } else { "" })
-                if ($agIsUuid) { if (-not $agentObjByUuid.ContainsKey($agBios)) { $agentObjByUuid[$agBios] = @() }; $agentObjByUuid[$agBios] += , $agObj }
+                $agIsCluster = $isClusterJob -or ($agBios -and -not $agIsUuid)
+                $agObj = New-JobObject "$($_.Name)" $(if ($agIsCluster) { "Cluster" } else { "Computer" }) $(if ((Test-Node $agPg)) { $Nodes[$agPg].name } else { "" })
+                if ($agIsUuid -and -not $agIsCluster) { if (-not $agentObjByUuid.ContainsKey($agBios)) { $agentObjByUuid[$agBios] = @() }; $agentObjByUuid[$agBios] += , $agObj }
                 $agObj
             } else { New-JobObject "$($_.Name)" "Protection group" (Get-PgTypeName "$(Get-Prop $_ @('Container.Type', 'Type'))") } }) })
 }

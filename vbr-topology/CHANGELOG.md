@@ -112,6 +112,10 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   to it and takes its name from there. With several ABRs the copy has no source link, and each ABR shows by
   its server name, without path or retention.
 - Entra ID tenant backups show no restore point count (REST returns none).
+- A failover cluster agent job may not be readable: on one VBR v13.1, `/jobs` returned HTTP 500 for it ("not part
+  of 'Clusters' hierarchy"). Python then reads the jobs one at a time, leaves that one out with a warning and marks
+  no proxy or repository as not used.
+- MongoDB plug-in backups are not in `/backups`, so they are missing from the Backups table.
 - The objects of plug-in platform jobs show no location: `/api/v1/backupObjects` has no host.
 - Repositories without a host of their own (object storage, dedup appliances) show as "Unknown / physical".
 - VBR 13.2 adds REST endpoints (Red Hat OpenStack and Virtuozzo, storage copy jobs, Application Client
@@ -132,6 +136,11 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
 ## Unreleased
+
+### Fixed
+
+- PowerShell: a computer in an agent job of type `FailoverCluster` shows as a cluster, whatever its `BiosUuid` holds
+  (the BIOS UUID check stays as a fallback).
 
 ## v1.12.6 (2026-12-01)
 

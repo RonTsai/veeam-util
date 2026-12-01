@@ -88,9 +88,9 @@ function Get-VBRProtectionGroup { $PG1; $PG2 }
 # A computer added to an agent job on its own, by IP address: only its restore points have the host name
 $C1 = New-Obj @{ Id = (gid "c1"); Name = "192.0.2.51"; Type = "Computer"; IPAddress = "192.0.2.51"; ProtectionGroupId = (gid "pg1")
     BiosUuid = [guid]"4c4c4544-0042-3110-8030-b4c04f4d3132" }
-# A failover cluster added on its own: also a "Computer", with its name as BiosUuid
+# A failover cluster added on its own: also a "Computer", told apart by its job's Type (FailoverCluster)
 $C2 = New-Obj @{ Id = (gid "c2"); Name = "wfc01.corp.local"; Type = "Computer"; IPAddress = "192.0.2.60"; ProtectionGroupId = (gid "pg1")
-    BiosUuid = "wfc01.corp.local"; OperatingSystem = "Unknown" }
+    BiosUuid = [guid]"22222222-2222-2222-2222-222222222222"; OperatingSystem = "Unknown" }
 function Get-VBRDiscoveredComputer($ProtectionGroup) { 1..3 }
 function job($k, $name, $type, $plat, $repoKey, $proxies, $auto, $hosts) {
     $px = $proxies
@@ -186,12 +186,14 @@ $J7._objs[0].Object | Add-Member ObjectId "vm-101"
 $J9 | Add-Member _objs @((jo "a1b2c3d4-0000-4000-8000-000000000001:101" "Virtual Machine" "" "proxmox" $false "0 B"))
 function Get-VBRJobObject($Job) { $Job._objs }
 function Get-VBRComputerBackupJob {
-    New-Obj @{ Id = (gid "a1"); Name = "Agent-Windows"; OSPlatform = "Windows"; Mode = "ManagedByBackupServer"; JobEnabled = $true; BackupRepository = $global:R1; BackupObject = @($PG1, $C1, $C2)
+    New-Obj @{ Id = (gid "a1"); Name = "Agent-Windows"; Type = "Server"; OSPlatform = "Windows"; Mode = "ManagedByBackupServer"; JobEnabled = $true; BackupRepository = $global:R1; BackupObject = @($PG1, $C1)
         RetentionType = "RestoreDays"; RetentionPolicy = 14; StorageOptions = [pscustomobject]@{ EncryptionEnabled = $false } }
-    New-Obj @{ Id = (gid "a2"); Name = "Agent-Linux"; OSPlatform = "Linux"; Mode = "ManagedByBackupServer"; JobEnabled = $true; BackupRepository = (New-Obj @{ Id = (gid "sobr") }); BackupObject = @($PG2)
+    New-Obj @{ Id = (gid "a4"); Name = "Agent-Cluster"; Type = "FailoverCluster"; OSPlatform = "Windows"; Mode = "ManagedByBackupServer"; JobEnabled = $true; BackupRepository = $global:R1; BackupObject = @($C2)
+        RetentionType = "RestoreDays"; RetentionPolicy = 7; StorageOptions = [pscustomobject]@{ EncryptionEnabled = $false } }
+    New-Obj @{ Id = (gid "a2"); Name = "Agent-Linux"; Type = "Server"; OSPlatform = "Linux"; Mode = "ManagedByBackupServer"; JobEnabled = $true; BackupRepository = (New-Obj @{ Id = (gid "sobr") }); BackupObject = @($PG2)
         RetentionType = "RestoreDays"; RetentionPolicy = 14; StorageOptions = [pscustomobject]@{ EncryptionEnabled = $false } }
     # A policy the agent manages: the repository is in DestinationOptions, BackupRepository is empty
-    New-Obj @{ Id = (gid "a3"); Name = "Agent-Unix"; OSPlatform = "Unix"; Mode = "ManagedByAgent"; JobEnabled = $true; BackupRepository = $null
+    New-Obj @{ Id = (gid "a3"); Name = "Agent-Unix"; Type = "Server"; OSPlatform = "Unix"; Mode = "ManagedByAgent"; JobEnabled = $true; BackupRepository = $null
         DestinationOptions = [pscustomobject]@{ DestinationType = "BackupRepository"; BackupRepository = $global:R1 }; BackupObject = @($PG2)
         RetentionType = "RestoreDays"; RetentionPolicy = 7; StorageOptions = [pscustomobject]@{ EncryptionEnabled = $false } }
 }
