@@ -2,7 +2,7 @@
 
 ## Known limitations
 
-Current as of v1.12.5 (checked on VBR v13.1, REST API 1.3-rev2).
+Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 
 **Testing**
 
@@ -132,6 +132,8 @@ Current as of v1.12.5 (checked on VBR v13.1, REST API 1.3-rev2).
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
 ## Unreleased
+
+## v1.12.6 (2026-12-01)
 
 ### Added
 
