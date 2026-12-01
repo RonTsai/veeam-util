@@ -402,6 +402,8 @@ Transaction log backups (SQL Server, PostgreSQL) are one more object of their ba
 log file; PowerShell also counts their restore points as the console does (one per database and log backup).
 Backups imported from another backup server come last under their own
 heading, as the console's Disk (Imported) node (PowerShell only: the REST API does not tell them apart).
+Application plug-in backups whose job was deleted follow under an Orphaned heading, as the console's Disk (Orphaned)
+node.
 
 Click a job in the **Jobs** table to expand its protected objects: type, name, location, size, and
 whether the object is included or excluded (excluded rows are struck through). The job's links stay

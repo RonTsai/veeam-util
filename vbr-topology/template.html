@@ -139,6 +139,7 @@ const I18N = {
     note_shareSize: "The job settings hold no size for a file share or an object storage bucket.",
     backupsTitle: "Backups", backupsHint: "As the VBR console's Backups view lists them, including storage snapshots and backups whose job no longer exists. Click a backup to see its VMs.",
     backupsImported: "Imported (backups that no job of this server made: the console's Disk (Imported))",
+    backupsOrphaned: "Orphaned (application plug-in backups whose job no longer exists: the console's Disk (Orphaned))",
     thBackup: "Backup", thPlatform: "Platform", thCreated: "Created",
     enabled: "Enabled", disabled: "Disabled",
     kind_backup: "Backup server", kind_em: "Enterprise Manager", kind_vone: "Veeam ONE", kind_agent: "Veeam Agent",
@@ -182,6 +183,7 @@ const I18N = {
     note_shareSize: "Job 設定不含 file share 或 object storage bucket 的大小。",
     backupsTitle: "Backups", backupsHint: "與 VBR 主控台的 Backups 畫面相同，包含儲存快照，以及 job 已不存在的備份。點一下備份可看各台 VM。",
     backupsImported: "Imported (不是這台 server 的 job 產生的備份，即主控台的 Disk (Imported))",
+    backupsOrphaned: "Orphaned (job 已經不存在的 application plug-in 備份，即主控台的 Disk (Orphaned))",
     thBackup: "備份", thPlatform: "平台", thCreated: "建立時間",
     enabled: "Enabled", disabled: "Disabled",
     kind_server: "其他受管伺服器", kind_ext_host: "Plug-in 平台",
@@ -740,16 +742,18 @@ function tables() {
   document.querySelectorAll("#jobTable tr.job.has").forEach(tr => tr.onclick = () => toggleJob(tr));
   showSelJob();
   // Backups, as the VBR console's Backups view lists them; each expands to its VMs
-  // Imported backups come last under their own heading, as the console's Disk (Imported) node
-  const bks = MODEL.backups || [];
-  const bkOrder = bks.map((b, i) => i).sort((a, c) => (bks[a].state === "imported") - (bks[c].state === "imported") || a - c);
+  // Imported and orphaned backups come last, each under its own heading, as the console's Disk (Imported) and
+  // Disk (Orphaned) nodes
+  const bks = MODEL.backups || [], stateRank = st => ({ imported: 1, orphaned: 2 })[st] || 0;
+  const stateHead = { imported: "backupsImported", orphaned: "backupsOrphaned" };
+  const bkOrder = bks.map((b, i) => i).sort((a, c) => stateRank(bks[a].state) - stateRank(bks[c].state) || a - c);
   document.getElementById("backupSection").style.display = bks.length ? "" : "none";
   document.getElementById("backupTable").innerHTML = th(["thBackup", "thJob", "thRepo", "thPlatform", "thCreated", "thPoints", "thLast", "thDisk"]) +
     bkOrder.map((i, k) => {
       const b = bks[i], objs = b.objects || [], has = objs.length > 0, open = openBackups.has(i);
       const prev = k ? bks[bkOrder[k - 1]] : null;
-      const head = b.state === "imported" && (!prev || prev.state !== "imported")
-        ? `<tr class="group"><td colspan="8">${esc(t("backupsImported"))}</td></tr>` : "";
+      const head = stateHead[b.state] && (!prev || prev.state !== b.state)
+        ? `<tr class="group"><td colspan="8">${esc(t(stateHead[b.state]))}</td></tr>` : "";
       // Application plug-in backups under their application, as the console's Backups view groups them; a click
       // on the application folds its backups
       const gk = b.group ? `${b.state || ""}|${b.group}` : "", shut = closedGroups.has(gk);

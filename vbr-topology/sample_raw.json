@@ -922,6 +922,28 @@
       "name": "SQL-AG-Plugin\\sqlnode01 Microsoft SQL backup (Repo01-ReFS)",
       "platformName": "CustomPlatform",
       "repositoryId": "r-1",
+      "jobId": "app-child-1",
+      "jobType": "Unknown",
+      "creationTime": "0001-01-01T00:00:00",
+      "platformId": "0151f286-a73f-4158-9e14-b64716033a46",
+      "repositoryName": "Repo01-ReFS"
+    },
+    {
+      "id": "b-orphan",
+      "name": "Old-SQL-Job\\sqlnode02 Microsoft SQL backup (Repo01-ReFS)",
+      "platformName": "CustomPlatform",
+      "repositoryId": "r-1",
+      "jobId": null,
+      "jobType": "Unknown",
+      "creationTime": "0001-01-01T00:00:00",
+      "platformId": "0151f286-a73f-4158-9e14-b64716033a46",
+      "repositoryName": "Repo01-ReFS"
+    },
+    {
+      "id": "b-plug-empty",
+      "name": "SQLAG2 Microsoft SQL backup (Repo01-ReFS)",
+      "platformName": "CustomPlatform",
+      "repositoryId": "r-1",
       "jobId": null,
       "jobType": "Unknown",
       "creationTime": "0001-01-01T00:00:00",
@@ -1160,6 +1182,14 @@
         "restorePointIds": [],
         "backupSize": 1073741824,
         "creationTime": "2026-10-27T21:00:00-07:00"
+      }
+    ],
+    "b-orphan": [
+      {
+        "objectIds": [],
+        "restorePointIds": [],
+        "backupSize": 2147483648,
+        "creationTime": "2026-09-14T22:00:00-07:00"
       }
     ]
   },

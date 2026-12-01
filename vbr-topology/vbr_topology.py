@@ -969,11 +969,11 @@ def plugin_backup_as_console(row, files=0):
     "<job> - <server>" (the server alone for a job the plug-in manages), with the console's platform, the newest
     backup as creation time, and no objects. Restore points: the number of backup files (files), as the backup's
     Properties count them under Files (REST gives the files no restore points). REST has no OS: Oracle RMAN is
-    taken as Linux.
+    taken as Linux. True when the row is an application plug-in backup.
     """
     m = re.match(r"^(?:(.+?)\\)?(\S+) (.+) backup \((.*)\)$", row.get("name") or "")
     if row.get("platform") != "Plug-in" or not m:
-        return
+        return False
     job, server, app = m.group(1), m.group(2), m.group(3)
     objs = row.get("objects") or []
     if len(objs) == 1 and _lc(objs[0].get("name")) == _lc(server):
@@ -981,6 +981,7 @@ def plugin_backup_as_console(row, files=0):
     group, platform = PLUGIN_BACKUP_APPS.get(_lc(app), (app, row["platform"]))
     row.update(name=f"{job} - {server}" if job else server, group=group, platform=platform,
                created=row.get("lastBackup"), objects=[], restorePoints=files or None)
+    return True
 
 
 AGENT_OS = {"windows": "Windows", "linux": "Linux", "mac": "Mac", "unix": "Unix", "solaris": "Unix", "aix": "Unix"}
@@ -1913,7 +1914,14 @@ def build_model(raw, csv_rows=()):
             **(backup_totals(vms) if vms else {}),
             "objects": named_objects(b.get("name"), [{"name": v["name"], **backup_totals({k: v})}
                                      for k, v in sorted(vms.items(), key=lambda kv: (_lc(kv[1]["name"]), kv[0]))])}
-        plugin_backup_as_console(row, len({f for v in vms.values() for f in v["files"]}))
+        files = len({f for v in vms.values() for f in v["files"]})
+        if plugin_backup_as_console(row, files):
+            # Without backup files the console and PowerShell do not list it. Without a job id its job was
+            # deleted: the console's Disk (Orphaned) node (a job the plug-in manages has an id too)
+            if not files:
+                continue
+            if not b.get("jobId"):
+                row["state"] = "orphaned"
         backup_rows.append(row)
     # Sorted by name, as the console; plug-in backups under their application, which sorts by its name
     backup_rows.sort(key=lambda x: (_lc(x.get("group") or x["name"]), _lc(x["name"]), x["repository"] or ""))

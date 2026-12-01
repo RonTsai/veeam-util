@@ -30,8 +30,10 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 - Transaction log backups show no restore point count in Python. PowerShell counts them as the console does (one per
   database and log backup); this was checked for SQL Server only, PostgreSQL and Oracle use the methods of the same
   name (`GetDbPostgreSqlOibs()` / `GetDbOracleOibs()`) untested.
-- Orphaned backups (the console's Disk (Orphaned)) are listed with the others: no property tells them apart from
-  plug-in backups that have no job either. Python also lists imported backups with the others.
+- Only application plug-in backups are marked as orphaned (they have no job id once their job is deleted). Other
+  orphaned backups (the console's Disk (Orphaned) and Object Storage (Orphaned)) are listed with the others: no
+  property tells them apart from other backups without a job. Python also lists imported backups with the others,
+  and would mark an imported plug-in backup as orphaned.
 - Backup copies from an Application Backup Repository report a size on disk of 0.
 - Without PowerCLI or `--vcenter-user`, components are matched to hosts by VM name only. Proxies
   registered by IP, and VMs whose name differs from their hostname, show as "Physical / unknown host".
@@ -157,6 +159,9 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   its backups. Model: `backups[].group`.
   The console's creation time is the time of the backup's last metadata update, which follows every backup: PowerShell
   reads it (the oib's `CreationTime`, in UTC), Python shows the newest backup file.
+- Both collectors: application plug-in backups whose job was deleted (no job id) are under their own heading after
+  Imported, as the console's Disk (Orphaned) node. Model: `backups[].state = "orphaned"`. Python leaves out plug-in
+  backups without backup files, as PowerShell and the console do.
 
 ### Fixed
 

@@ -1328,6 +1328,11 @@ foreach ($k in $vmsByBackup.Keys) {
         platform = $(if ($pf) { $pf } else { $null }) }
     # Imported backups: the console's Disk (Imported) node, not Disk
     if ((Get-Prop $b @("IsImported")) -eq $true) { $row["state"] = "imported" }
+    # Orphaned application plug-in backups: the console's Disk (Orphaned) node. Their job was deleted, so they have
+    # no job id (a job the plug-in manages has one). Other backups without a job cannot be told from orphaned ones
+    elseif ("$($b.JobType)" -match $pluginBackupTypes -and -not $nameById[$jid] -and "$(Get-Prop $b @('JobId'))" -match '^[0-]*$') {
+        $row["state"] = "orphaned"
+    }
     if ($vms.Count) { $t = Get-BackupTotals $vms; foreach ($x in $t.Keys) { $row[$x] = $t[$x] } }
     $row["objects"] = @($vms.Keys | Sort-Object { "$($vms[$_].Name)".ToLower() }, { $_ } | ForEach-Object {
         $o = [ordered]@{ name = $vms[$_].Name }; $t = Get-BackupTotals @{ $_ = $vms[$_] } $true; foreach ($x in $t.Keys) { $o[$x] = $t[$x] }; $o })

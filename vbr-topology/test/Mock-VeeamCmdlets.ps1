@@ -350,6 +350,10 @@ function Get-VBRBackup {
     New-Obj @{ Id = (gid "bpglog"); JobId = (gid "pglogjob"); Name = "VMware-Dev PostgreSQL Log Backup"; JobType = "PostgreSqlLogBackup"
         Platform = "EVmware"; TypeToString = "VMware PostgreSQL Log Backup"; RepositoryId = (gid "r1") } @{ GetAllChildrenStorages = { @(pfile "2026-10-27 23:00" 0) }
         GetDbPostgreSqlOibs = { @() } }
+    # A plug-in backup whose job was deleted (no job id): the console's Disk (Orphaned)
+    New-Obj @{ Id = (gid "borphan"); JobId = [guid]::Empty; Name = "Old-SQL-Job\sqlnode02 Microsoft SQL backup (Repo01-ReFS)"; JobType = "MSSQLPluginBackup"
+        Platform = "ECustomPlatform"; PlatformId = [guid]"0151f286-a73f-4158-9e14-b64716033a46"; TypeToString = "Microsoft SQL Server Backup"
+        RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-09-14 22:00" } @{ GetAllChildrenStorages = { @(pfile "2026-09-14 22:00" 2) } }
     New-Obj @{ Id = (gid "bimp"); JobId = [guid]::Empty; Name = "Legacy-VMs"; JobType = "PerVmParentBackup"; Platform = "EVmware"; IsImported = $true
         RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-03-02 22:00" }
 }
