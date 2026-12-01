@@ -1340,9 +1340,13 @@ foreach ($k in $vmsByBackup.Keys) {
     if ($jt -match $pluginBackupTypes) {
         $oib = $null; try { $oib = @($b.GetObjectOibsAll() | Where-Object { $_ })[0] } catch { }
         $oibName = "$(Get-Prop $oib @('Name'))"
-        # The oib's time is the newest backup, as the console's creation time (newer than the files for SAP HANA)
+        # The console's creation time is the oib's CreationTime: the UTC time of the backup's last metadata update
+        # (Kind Unspecified; it follows every backup and catalog update), shown in local time
         $oibTime = Get-Prop $oib @('CreationTime')
-        if ($oibTime) { $row["lastBackup"] = & $fmtTime $oibTime }
+        if ($oibTime -is [datetime]) {
+            if ($oibTime.Kind -ne [DateTimeKind]::Local) { $oibTime = [datetime]::SpecifyKind($oibTime, [DateTimeKind]::Utc).ToLocalTime() }
+            $row["lastBackup"] = & $fmtTime $oibTime
+        }
         if (-not $oibName -and "$($b.Name)" -match '^(?:(.+?)\\)?(\S+) .* backup \(.*\)$') { $oibName = $(if ($Matches[1]) { "$($Matches[1]) - $($Matches[2])" } else { $Matches[2] }) }
         if ($oibName) { $row["name"] = $oibName }
         $row["group"] = $(if ($jt -match 'MSSQL') { "Microsoft SQL" } elseif ($jt -match 'OracleRMAN') { "Oracle RMAN" } elseif ($jt -match 'SapHana') { "SAP HANA" }

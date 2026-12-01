@@ -334,7 +334,9 @@ function Get-VBRBackup {
     New-Obj @{ Id = (gid "bplug"); JobId = (gid "appchild"); Name = "SQL-AG-Plugin\sqlnode01 Microsoft SQL backup (Repo01-ReFS)"; JobType = "MSSQLPluginBackup"
         Platform = "ECustomPlatform"; PlatformId = [guid]"0151f286-a73f-4158-9e14-b64716033a46"; TypeToString = "Microsoft SQL Server Backup"
         RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-25 21:00" } @{ GetAllChildrenStorages = { $global:SqlPlugFiles }; GetJob = { $global:AppChildJob }
-        GetObjectOibsAll = { @([pscustomobject]@{ Name = "SQL-AG-Plugin - SQLNODE01"; CreationTime = [datetime]"2026-10-27 21:10" }) } }
+        # The oib's CreationTime is in UTC with Kind Unspecified: 21:10 local time on any machine
+        GetObjectOibsAll = { @([pscustomobject]@{ Name = "SQL-AG-Plugin - SQLNODE01"
+            CreationTime = [datetime]::SpecifyKind(([datetime]"2026-10-27 21:10").ToUniversalTime(), [DateTimeKind]::Unspecified) }) } }
     # A backup of the job the SAP backint plug-in manages: its job keeps restore points, not days
     New-Obj @{ Id = (gid "bsap"); JobId = (gid "plug1"); Name = "sap01 SAP backint backup (Repo01-ReFS)"; JobType = "SapHanaBackintBackup"
         Platform = "ECustomPlatform"; PlatformId = [guid]"dc839fc9-92ea-444d-9553-fe2bf52da678"; TypeToString = "SAP Backup"

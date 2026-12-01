@@ -120,6 +120,8 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   no proxy or repository as not used.
 - MongoDB plug-in backups are not in `/backups`, so they are missing from the Backups table.
 - Application plug-in backups: no field holds the server's OS, so Oracle RMAN backups always show `RMAN Linux`.
+- Application plug-in backups show the newest backup file as their creation time; the console shows the last metadata
+  update, which can be later (by a few minutes to hours for a backup that keeps running).
 - The objects of plug-in platform jobs show no location: `/api/v1/backupObjects` has no host.
 - Repositories without a host of their own (object storage, dedup appliances) show as "Unknown / physical".
 - VBR 13.2 adds REST endpoints (Red Hat OpenStack and Virtuozzo, storage copy jobs, Application Client
@@ -146,8 +148,10 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 - Both collectors: application plug-in backups (Microsoft SQL Server, Oracle RMAN, SAP HANA) show as the console's
   Backups view does: under their application, named `<job> - <server>` (the server alone for a job the plug-in
   manages), on the console's platform (`Microsoft SQL Server on Windows`, `RMAN Linux`, `HANA Linux`), with the
-  newest backup as creation time, and without restore points or objects (the console counts restore points per
-  object, and a plug-in backup has none there). Model: `backups[].group`.
+  console's creation time, and without restore points or objects (the console counts restore points per object, and a
+  plug-in backup has none there). A click on the application folds its backups. Model: `backups[].group`.
+  The console's creation time is the time of the backup's last metadata update, which follows every backup: PowerShell
+  reads it (the oib's `CreationTime`, in UTC), Python shows the newest backup file.
 
 ### Fixed
 
