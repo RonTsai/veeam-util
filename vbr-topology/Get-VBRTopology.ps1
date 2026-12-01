@@ -1091,6 +1091,23 @@ foreach ($x in @($agentJobs) + @($copyJobs) + @($nasJobs) + @($entraJobs) + @($e
                @($vcdReplicas) + @($appJobs) + @($jobs)) {
     if ($x -and $x.Name) { if (-not $settingsSrc.ContainsKey($x.Name)) { $settingsSrc[$x.Name] = @() }; $settingsSrc[$x.Name] += , $x }
 }
+# Application plug-in jobs: neither their cmdlets (RetentionPolicy has no unit) nor Get-VBRJob give their settings.
+# Their backups lead to the job (GetJob(), then GetParentJob() for a job VBR manages), whose BackupStorageOptions
+# hold them, as the Veeam Health Check reads them.
+$plugJobIds = @{}
+foreach ($x in @($appJobs) + @($pluginJobs)) { if ($x -and $x.Name) { $plugJobIds[(Get-IdStr $x)] = $x.Name } }
+if ($plugJobIds.Count) {
+    foreach ($b in @($backups | Where-Object { $_ -and "$($_.JobType)" -match 'PluginBackup$|BackintBackup$|^OracleRMANBackup$|^Db2.*Backup$|MongoDb' })) {
+        $bj = $null; try { $bj = $b.GetJob() } catch { }
+        if (-not $bj) { continue }
+        $bp = $null; try { $bp = $bj.GetParentJob() } catch { }
+        foreach ($c in @($bp, $bj)) {
+            if (-not $c) { continue }
+            $n = $(if ($plugJobIds.ContainsKey((Get-IdStr $c))) { $plugJobIds[(Get-IdStr $c)] } elseif ($plugJobIds.Values -contains "$($c.Name)") { "$($c.Name)" } else { $null })
+            if ($n) { if (-not $settingsSrc.ContainsKey($n)) { $settingsSrc[$n] = @() }; $settingsSrc[$n] += , $c; break }
+        }
+    }
+}
 foreach ($r in $JobRows) {
     $srcs = $(if ($r.type -eq "Configuration Backup") { @($cfgJobs) } else { @($settingsSrc[$r.name]) })
     $ret = $null; $enc = $null; $gfs = $null

@@ -289,6 +289,14 @@ $global:RPs = @{
 $global:AhvChild = New-Obj @{ Id = (gid "bj4c"); Name = "web01 Backup"; JobId = (gid "j4"); JobType = "VmbApiPolicyTempJob" }
 # Backup files of application plug-in and transaction log backups (one file per restore point)
 function pfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
+$global:SapPlugFiles = @((pfile "2026-10-26 20:15" 30), (pfile "2026-10-27 20:15" 2))
+# The core jobs behind plug-in backups (GetJob()): their BackupStorageOptions hold retention and encryption. A job VBR
+# manages is the parent of the job its backup names.
+$global:AppParentJob = New-Obj @{ Id = (gid "app1"); Name = "SQL-AG-Plugin"
+    BackupStorageOptions = [pscustomobject]@{ RetentionType = "Days"; RetainDaysToKeep = 7; RetainCycles = 14; StorageEncryptionEnabled = $false } }
+$global:AppChildJob = New-Obj @{ Id = (gid "appchild"); Name = "SQL-AG-Plugin - sqlnode01" } @{ GetParentJob = { $global:AppParentJob } }
+$global:SapPlugJob = New-Obj @{ Id = (gid "plug1"); Name = "sap01 SAP backint backup (Repo01-ReFS)"
+    BackupStorageOptions = [pscustomobject]@{ RetentionType = "Cycles"; RetainDaysToKeep = 7; RetainCycles = 14; StorageEncryptionEnabled = $false } }
 $global:SqlPlugFiles = @((pfile "2026-10-25 21:00" 12), (pfile "2026-10-26 21:00" 1), (pfile "2026-10-27 21:00" 1))
 # One log restore point per database and log backup: 2 databases x 3 log backups, one corrupted (not counted)
 # The newest log point is later than the newest log file was created (a file takes a day of log backups)
@@ -323,7 +331,11 @@ function Get-VBRBackup {
     # transaction log backup of VMware-Prod-Daily, and a backup imported from another backup server
     New-Obj @{ Id = (gid "bplug"); JobId = (gid "appchild"); Name = "SQL-AG-Plugin\sqlnode01 Microsoft SQL backup (Repo01-ReFS)"; JobType = "MSSQLPluginBackup"
         Platform = "ECustomPlatform"; PlatformId = [guid]"0151f286-a73f-4158-9e14-b64716033a46"; TypeToString = "Microsoft SQL Server Backup"
-        RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-25 21:00" } @{ GetAllChildrenStorages = { $global:SqlPlugFiles } }
+        RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-25 21:00" } @{ GetAllChildrenStorages = { $global:SqlPlugFiles }; GetJob = { $global:AppChildJob } }
+    # A backup of the job the SAP backint plug-in manages: its job keeps restore points, not days
+    New-Obj @{ Id = (gid "bsap"); JobId = (gid "plug1"); Name = "sap01 SAP backint backup (Repo01-ReFS)"; JobType = "SapHanaBackintBackup"
+        Platform = "ECustomPlatform"; PlatformId = [guid]"dc839fc9-92ea-444d-9553-fe2bf52da678"; TypeToString = "SAP Backup"
+        RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-26 20:15" } @{ GetAllChildrenStorages = { $global:SapPlugFiles }; GetJob = { $global:SapPlugJob } }
     New-Obj @{ Id = (gid "blog"); JobId = (gid "logjob"); Name = "VMware-Prod-Daily SQL Server Transaction Log Backup"; JobType = "SqlLogBackup"
         Platform = "EVmware"; TypeToString = "VMware SQL Log Backup"; RepositoryId = (gid "sobr") } @{ GetAllChildrenStorages = { $global:SqlLogFiles }
         GetDbSqlOibs = { $global:SqlLogOibs } }

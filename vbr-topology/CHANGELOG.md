@@ -27,7 +27,6 @@ Current as of v1.12.5 (checked on VBR v13.1, REST API 1.3-rev2).
 - Storage copy jobs (HPE StoreOnce Catalyst Copy, Dell Data Domain Managed File Replication) are not listed.
 - Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) are listed by
   PowerShell only. Python shows only their backups, as `/backups` gives them (no job, no restore point count).
-  Their retention is not shown (`RetentionPolicy` has no unit).
 - Transaction log backups show no restore point count in Python. PowerShell counts them as the console does (one per
   database and log backup); this was checked for SQL Server only, PostgreSQL and Oracle use the methods of the same
   name (`GetDbPostgreSqlOibs()` / `GetDbOracleOibs()`) untested.
@@ -55,7 +54,8 @@ Current as of v1.12.5 (checked on VBR v13.1, REST API 1.3-rev2).
   `GetContainer()` (repository capacity and free space), `GetActualGateways()` (gateways),
   `GetTargetRepository()` and `GetProxy()` (job targets and proxies), `GetPhysicalHost()` (plug-in platform
   type), `Info.Info` (vCenter / ESXi versions), `GetStorage()` (size of a restore point's backup file),
-  `FindChildBackups()` / `GetAllChildrenStorages()` (restore points of plug-in platform backups) and
+  `FindChildBackups()` / `GetAllChildrenStorages()` (restore points of plug-in platform backups), `GetJob()` /
+  `GetParentJob()` (retention of application plug-in jobs) and
   `FindLastSession()` (a job's last run and result). Each call is wrapped, so a change in a VBR update
   leaves that detail empty instead of stopping the scan.
 - A PowerShell window that is already connected to a VBR server keeps that session: `-Server` is ignored.
@@ -164,6 +164,9 @@ Current as of v1.12.5 (checked on VBR v13.1, REST API 1.3-rev2).
   the host name from its restore points (matched by BIOS UUID; the IP address when it has none); its protection
   group is the job's source (was "Veeam Agents"). A failover cluster added on its own shows as `Cluster` (told
   apart by a `BiosUuid` that holds its name instead of a UUID, seen on one cluster in the lab).
+- PowerShell: application plug-in jobs show their retention and encryption, read as the Veeam Health Check does:
+  from their backups to the core job (`GetJob()`, then `GetParentJob()` for a job VBR manages) and its
+  `BackupStorageOptions` (days, or restore points for jobs the plug-in manages).
 - PowerShell: transaction log objects show their restore point count, as the console: one per database and log
   backup (`GetDbSqlOibs()` and the PostgreSQL / Oracle methods of the same name), corrupted ones not counted. The
   backup's own count stays its VMs'. Their last backup is the newest log point (a log file takes a whole day of log
