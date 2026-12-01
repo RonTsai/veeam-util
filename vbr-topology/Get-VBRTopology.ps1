@@ -1331,9 +1331,30 @@ foreach ($k in $vmsByBackup.Keys) {
     if ($vms.Count) { $t = Get-BackupTotals $vms; foreach ($x in $t.Keys) { $row[$x] = $t[$x] } }
     $row["objects"] = @($vms.Keys | Sort-Object { "$($vms[$_].Name)".ToLower() }, { $_ } | ForEach-Object {
         $o = [ordered]@{ name = $vms[$_].Name }; $t = Get-BackupTotals @{ $_ = $vms[$_] } $true; foreach ($x in $t.Keys) { $o[$x] = $t[$x] }; $o })
+    # Application plug-in backups as the console shows them: under their application, named "<job> - <server>" (the
+    # server alone for a job the plug-in manages: the name of the backup's oib, else taken from the backup name),
+    # with the console's platform, the newest backup as creation time, and no restore points or objects (the console
+    # shows restore points per object, and a plug-in backup has no objects there). No property holds the OS: the
+    # repository folder of an Oracle backup ("VeeamPluginUser_LinRman_...") tells Windows from Linux
+    $jt = "$($b.JobType)"
+    if ($jt -match $pluginBackupTypes) {
+        $oib = $null; try { $oib = @($b.GetObjectOibsAll() | Where-Object { $_ })[0] } catch { }
+        $oibName = "$(Get-Prop $oib @('Name'))"
+        # The oib's time is the newest backup, as the console's creation time (newer than the files for SAP HANA)
+        $oibTime = Get-Prop $oib @('CreationTime')
+        if ($oibTime) { $row["lastBackup"] = & $fmtTime $oibTime }
+        if (-not $oibName -and "$($b.Name)" -match '^(?:(.+?)\\)?(\S+) .* backup \(.*\)$') { $oibName = $(if ($Matches[1]) { "$($Matches[1]) - $($Matches[2])" } else { $Matches[2] }) }
+        if ($oibName) { $row["name"] = $oibName }
+        $row["group"] = $(if ($jt -match 'MSSQL') { "Microsoft SQL" } elseif ($jt -match 'OracleRMAN') { "Oracle RMAN" } elseif ($jt -match 'SapHana') { "SAP HANA" }
+                          else { "$($b.TypeToString)" -replace ' Backup$', '' })
+        if ($jt -match 'MSSQL') { $row["platform"] = "Microsoft SQL Server on Windows" } elseif ($jt -match 'SapHana') { $row["platform"] = "HANA Linux" }
+        elseif ($jt -match 'OracleRMAN') { $row["platform"] = $(if ("$(Get-Prop $b @('DirPath'))" -match 'WinRman') { "RMAN Windows" } else { "RMAN Linux" }) }
+        $row["created"] = $row["lastBackup"]; $row.Remove("restorePoints"); $row["objects"] = @()
+    }
     $BackupRows.Add($row)
 }
-$BackupRows = @($BackupRows | Sort-Object { "$($_.name)".ToLower() }, { "$($_.repository)" })
+# Sorted by name, as the console; plug-in backups under their application, which sorts by its name
+$BackupRows = @($BackupRows | Sort-Object { "$(if ($_.group) { $_.group } else { $_.name })".ToLower() }, { "$($_.name)".ToLower() }, { "$($_.repository)" })
 
 # Last run and result of each job, from its newest session:
 # - Get-VBRJob jobs (VMware, Hyper-V, Cloud Director, plug-in platforms, replicas, backup copies):

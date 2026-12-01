@@ -50,6 +50,8 @@
   .notes { color:var(--mute); font-size:12px; margin:6px 0 0; } .notes ol { margin:2px 0 0; padding-left:20px; }
   table.jtab tr.objs > td { background:#fafbfb; padding:6px 10px 12px 36px; }
   table.jtab tr.group > td { font-weight:600; color:var(--mute); padding-top:14px; border-bottom:1px solid #d9dee2; }
+  table.jtab tr.group.app > td { color:inherit; font-weight:500; padding-top:8px; }
+  table.jtab tr.ingroup > td:first-child { padding-left:22px; }
   table.jtab tr.objs table { width:auto; min-width:60%; }
   #jobTable tr.objs tr.ex td { color:#a3acb3; text-decoration:line-through; }
   #tip { position:fixed; pointer-events:none; background:#263038; color:#fff; font-size:12px; padding:8px 10px;
@@ -745,9 +747,13 @@ function tables() {
   document.getElementById("backupTable").innerHTML = th(["thBackup", "thJob", "thRepo", "thPlatform", "thCreated", "thPoints", "thLast", "thDisk"]) +
     bkOrder.map((i, k) => {
       const b = bks[i], objs = b.objects || [], has = objs.length > 0, open = openBackups.has(i);
-      const head = b.state === "imported" && (k === 0 || bks[bkOrder[k - 1]].state !== "imported")
+      const prev = k ? bks[bkOrder[k - 1]] : null;
+      const head = b.state === "imported" && (!prev || prev.state !== "imported")
         ? `<tr class="group"><td colspan="8">${esc(t("backupsImported"))}</td></tr>` : "";
-      return head + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}" data-i="${i}"><td><span class="caret">${has ? (open ? "▾" : "▸") : ""}</span>${esc(b.name)}${
+      // Application plug-in backups under their application, as the console's Backups view groups them
+      const ghead = b.group && !(prev && prev.group === b.group && prev.state === b.state)
+        ? `<tr class="group app"><td colspan="8">${esc(b.group)}</td></tr>` : "";
+      return head + ghead + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}${b.group ? " ingroup" : ""}" data-i="${i}"><td><span class="caret">${has ? (open ? "▾" : "▸") : ""}</span>${esc(b.name)}${
         has ? `<span class="count">(${objs.length})</span>` : ""}</td><td>${esc(b.job ?? "—")}</td><td>${esc(b.repository ?? "—")}</td><td>${esc(b.platform ?? "—")}</td>
         <td class="nowrap">${esc(b.created ?? "—")}</td><td class="num">${esc(b.restorePoints ?? "—")}</td><td class="nowrap">${esc(b.lastBackup ?? "—")}</td>
         <td class="num">${esc(fmtBytes(b.onDisk))}</td></tr>` + (has ? `<tr class="objs" data-for="${i}"${open ? "" : " hidden"}><td colspan="8"><table>${

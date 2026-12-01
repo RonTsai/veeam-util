@@ -45,9 +45,10 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
     `gfs`: `{weekly, monthly, yearly}`, the GFS backups kept, only the enabled ones; `encrypted`: bool;
     `unavailable`: `{field: note code}` for cells the collector cannot read, shown as "n/a" with the footnote
     `note_<code>` from `template.html`'s `I18N`)
-  - `backups[]`: `name, job, created, repository, platform`, optionally `restorePoints, lastBackup, onDisk, state`,
+  - `backups[]`: `name, job, created, repository, platform`, optionally `restorePoints, lastBackup, onDisk, state, group`,
     and `objects[]` (`name`, optionally `restorePoints, lastBackup, onDisk`), as the VBR console's Backups view
-    (`created` / `lastBackup`: `yyyy-MM-dd HH:mm`; `onDisk`: bytes; `state`: `imported` for the console's Disk (Imported))
+    (`created` / `lastBackup`: `yyyy-MM-dd HH:mm`; `onDisk`: bytes; `state`: `imported` for the console's Disk (Imported); `group`: an application plug-in backup's
+    application, `Microsoft SQL | Oracle RMAN | SAP HANA`, under which the console lists it)
     (`objects[]`: `name, type, location, size, excluded`, optionally `unavailable` as for jobs (`location`, `size`),
     the job's protected objects)
   - `warnings[]`, `vbr`, `lang` (`vbr`: `name, base, apiVersion, build, collectedAt, toolVersion`, optionally

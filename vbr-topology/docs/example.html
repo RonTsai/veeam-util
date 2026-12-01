@@ -50,6 +50,8 @@
   .notes { color:var(--mute); font-size:12px; margin:6px 0 0; } .notes ol { margin:2px 0 0; padding-left:20px; }
   table.jtab tr.objs > td { background:#fafbfb; padding:6px 10px 12px 36px; }
   table.jtab tr.group > td { font-weight:600; color:var(--mute); padding-top:14px; border-bottom:1px solid #d9dee2; }
+  table.jtab tr.group.app > td { color:inherit; font-weight:500; padding-top:8px; }
+  table.jtab tr.ingroup > td:first-child { padding-left:22px; }
   table.jtab tr.objs table { width:auto; min-width:60%; }
   #jobTable tr.objs tr.ex td { color:#a3acb3; text-decoration:line-through; }
   #tip { position:fixed; pointer-events:none; background:#263038; color:#fff; font-size:12px; padding:8px 10px;
@@ -95,16 +97,16 @@
 
 <script>
 const MODEL = {
-  "generatedAt": "2026-12-01T15:41:30",
+  "generatedAt": "2026-12-01T17:42:57",
   "lang": "en",
   "vbr": {
     "name": "vbr01.corp.local",
     "base": "vbr01.corp.local",
     "apiVersion": "PowerShell",
     "build": "12.3.1.1139",
-    "collectedAt": "2026-12-01T15:41:30",
+    "collectedAt": "2026-12-01T17:42:57",
     "toolVersion": "1.12.6",
-    "toolCommit": "77f4137"
+    "toolCommit": "6f88131"
   },
   "nodes": [
     {
@@ -114,8 +116,8 @@ const MODEL = {
       "sub": "Backup server · v12.3.1.1139",
       "badges": [],
       "details": {
-        "Build": "12.3.1.1139",
         "Server": "vbr01.corp.local",
+        "Build": "12.3.1.1139",
         "Config backup target": "Repo01-ReFS",
         "Config backup encrypted": "Yes",
         "Runs on": "esx01.corp.local (VM: VBR-Server)",
@@ -128,7 +130,7 @@ const MODEL = {
         "source": "PowerCLI (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
       "id": "mgmt:em:em01.corp.local",
@@ -151,51 +153,32 @@ const MODEL = {
         "source": "Veeam inventory (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
-      "id": "df05345e-c00c-401b-9704-d15c4f50e1ba",
-      "kind": "vi_host",
-      "name": "esx02.corp.local",
-      "sub": "ESXi 7.0.3 · Source host",
-      "badges": [],
+      "id": "381be38d-0b88-4b7a-b46a-a2b8077ecfb8",
+      "kind": "hv_host",
+      "name": "hvclu01.corp.local",
+      "sub": "Hyper-V cluster · Source host",
+      "badges": [
+        "M"
+      ],
       "details": {
         "Status": "Available",
-        "Type": "ESXi",
-        "Product": "VMware ESXi",
-        "Build": "21930508",
-        "Version": "7.0.3",
-        "Cluster": "DR-Cluster"
-      },
-      "cluster": {
-        "name": "DR-Cluster",
-        "vcenter": "vcsa01.corp.local"
+        "Type": "HvCluster"
       }
     },
     {
-      "id": "f5f33677-2f22-4817-a071-46e92027da9d",
-      "kind": "ext_host",
-      "name": "pve01.corp.local",
-      "sub": "Proxmox VE · Source host",
-      "badges": [],
-      "details": {
-        "Type": "ExternalInfrastructureServer",
-        "Platform": "Proxmox VE",
-        "Platform ID": "01208ee8-47fe-4ea8-8727-5115874da1ad",
-        "Status": "Available"
-      }
-    },
-    {
-      "id": "504e214e-c8ce-473f-8fde-f6d550ae303c",
+      "id": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b",
       "kind": "vi_host",
       "name": "esx01.corp.local",
       "sub": "ESXi 8.0.3 · Source host",
       "badges": [],
       "details": {
-        "Status": "Available",
-        "Type": "ESXi",
-        "Product": "VMware ESXi",
         "Build": "24280767",
+        "Type": "ESXi",
+        "Status": "Available",
+        "Product": "VMware ESXi",
         "Version": "8.0.3",
         "Cluster": "Prod-Cluster"
       },
@@ -205,73 +188,78 @@ const MODEL = {
       }
     },
     {
-      "id": "e91808d6-3dfc-4c1c-8465-99af9fab56ed",
-      "kind": "ext_host",
-      "name": "pve02.corp.local",
-      "sub": "Proxmox VE · Source host",
-      "badges": [],
-      "details": {
-        "Type": "ExternalInfrastructureServer",
-        "Platform": "Proxmox VE",
-        "Platform ID": "01208ee8-47fe-4ea8-8727-5115874da1ad",
-        "Status": "Available"
-      }
-    },
-    {
-      "id": "35a2a8b0-a6c7-4460-9390-8d332f766bf2",
-      "kind": "vi_host",
-      "name": "vcsa01.corp.local",
-      "sub": "vCenter Server 8.0.3 · Source host",
-      "badges": [],
-      "details": {
-        "Status": "Available",
-        "Type": "VC",
-        "Product": "VMware vCenter Server",
-        "Build": "24322831",
-        "Version": "8.0.3"
-      }
-    },
-    {
-      "id": "1a543b5b-af91-4634-b761-d9ecdea5bfaa",
-      "kind": "ext_host",
-      "name": "other01.corp.local",
-      "sub": "Plug-in platform · Source host",
-      "badges": [],
-      "details": {
-        "Type": "ExternalInfrastructureServer",
-        "Platform": "Plug-in platform",
-        "Platform ID": "00000000-1111-2222-3333-444444444444",
-        "Status": "Available"
-      }
-    },
-    {
-      "id": "8ec0f9fd-2770-4c9c-a165-76564f3d550d",
+      "id": "772b39f6-82aa-4bec-b7f5-40f23028ba47",
       "kind": "ext_host",
       "name": "VMECluster",
       "sub": "HPE Morpheus VME · Source host",
       "badges": [],
       "details": {
-        "Type": "ExternalInfrastructureServer",
+        "Status": "Available",
         "Platform": "HPE Morpheus VME",
-        "Platform ID": "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52",
-        "Status": "Available"
+        "Type": "ExternalInfrastructureServer",
+        "Platform ID": "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52"
       }
     },
     {
-      "id": "7cd1dcdd-1496-4ae9-85fc-a18290620964",
-      "kind": "hv_host",
-      "name": "hvclu01.corp.local",
-      "sub": "Hyper-V cluster · Source host",
-      "badges": [
-        "M"
-      ],
+      "id": "5c0c21cc-5cfc-4f90-ad38-a5090af884c8",
+      "kind": "ext_host",
+      "name": "ahv01.corp.local",
+      "sub": "Nutanix AHV · Source host",
+      "badges": [],
       "details": {
-        "Type": "HvCluster",
-        "Status": "Available"
+        "Status": "Available",
+        "Platform": "Nutanix AHV",
+        "Type": "ExternalInfrastructureServer",
+        "Platform ID": "799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2"
       }
     },
     {
-      "id": "ac7e3774-ae40-4f27-b0bb-2e82c10a9f10",
+      "id": "9648fec4-aa45-476f-b081-f99aa4b4845f",
+      "kind": "vi_host",
+      "name": "esx02.corp.local",
+      "sub": "ESXi 7.0.3 · Source host",
+      "badges": [],
+      "details": {
+        "Build": "21930508",
+        "Type": "ESXi",
+        "Status": "Available",
+        "Product": "VMware ESXi",
+        "Version": "7.0.3",
+        "Cluster": "DR-Cluster"
+      },
+      "cluster": {
+        "name": "DR-Cluster",
+        "vcenter": "vcsa01.corp.local"
+      }
+    },
+    {
+      "id": "0b4b4062-d3cc-4d5d-9d15-2c8f6aa5e8d7",
+      "kind": "ext_host",
+      "name": "pve01.corp.local",
+      "sub": "Proxmox VE · Source host",
+      "badges": [],
+      "details": {
+        "Status": "Available",
+        "Platform": "Proxmox VE",
+        "Type": "ExternalInfrastructureServer",
+        "Platform ID": "01208ee8-47fe-4ea8-8727-5115874da1ad"
+      }
+    },
+    {
+      "id": "b8f378a3-7661-4ff5-8f2c-bef64abd99ad",
+      "kind": "ext_host",
+      "name": "other01.corp.local",
+      "sub": "Plug-in platform · Source host",
+      "badges": [],
+      "details": {
+        "Status": "Available",
+        "Platform": "Plug-in platform",
+        "Type": "ExternalInfrastructureServer",
+        "Platform ID": "00000000-1111-2222-3333-444444444444"
+      }
+    },
+    {
+      "id": "a2aadf99-c735-4445-95ee-962b51e0e6fc",
       "kind": "hv_host",
       "name": "hv01.corp.local",
       "sub": "Hyper-V host · Source host",
@@ -279,26 +267,40 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Type": "HvServer",
         "Data Mover": "On-host proxy (Veeam Data Mover Service)",
-        "Status": "Available"
+        "Status": "Available",
+        "Type": "HvServer"
       }
     },
     {
-      "id": "fe607765-16aa-4f66-9fd8-874b593b9136",
-      "kind": "ext_host",
-      "name": "ahv01.corp.local",
-      "sub": "Nutanix AHV · Source host",
+      "id": "102a2659-da25-43db-a0c2-4d169120a097",
+      "kind": "vi_host",
+      "name": "vcsa01.corp.local",
+      "sub": "vCenter Server 8.0.3 · Source host",
       "badges": [],
       "details": {
-        "Type": "ExternalInfrastructureServer",
-        "Platform": "Nutanix AHV",
-        "Platform ID": "799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2",
-        "Status": "Available"
+        "Build": "24322831",
+        "Type": "VC",
+        "Status": "Available",
+        "Product": "VMware vCenter Server",
+        "Version": "8.0.3"
       }
     },
     {
-      "id": "46e8c0c4-e4ee-4605-85de-b17c21a7dd04",
+      "id": "6fe6e0b7-d414-407b-a1c2-466c81789f58",
+      "kind": "ext_host",
+      "name": "pve02.corp.local",
+      "sub": "Proxmox VE · Source host",
+      "badges": [],
+      "details": {
+        "Status": "Available",
+        "Platform": "Proxmox VE",
+        "Type": "ExternalInfrastructureServer",
+        "Platform ID": "01208ee8-47fe-4ea8-8727-5115874da1ad"
+      }
+    },
+    {
+      "id": "d3c1dccf-8c65-4882-88a5-fa544e66b1cc",
       "kind": "proxy",
       "name": "vbrpx01.corp.local",
       "sub": "VMware backup proxy",
@@ -306,11 +308,11 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Disabled": "False",
-        "Host": "vbrpx01.corp.local",
-        "Transport mode": "HotAdd",
         "Type": "ViProxy",
+        "Transport mode": "HotAdd",
         "Max tasks": "8",
+        "Host": "vbrpx01.corp.local",
+        "Disabled": "False",
         "Runs on": "esx01.corp.local (VM: vbrpx01)",
         "Matched by": "Veeam inventory (vcsa01.corp.local)"
       },
@@ -320,10 +322,10 @@ const MODEL = {
         "source": "Veeam inventory (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
-      "id": "4ef5583d-05d8-4bc4-8db7-22bc79f98b69",
+      "id": "8f386f9d-50fc-432f-a030-1a840ef3ffc4",
       "kind": "proxy",
       "name": "vbrpx02.corp.local",
       "sub": "VMware backup proxy",
@@ -331,11 +333,11 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Disabled": "False",
-        "Host": "vbrpx02.corp.local",
-        "Transport mode": "Network",
         "Type": "ViProxy",
+        "Transport mode": "Network",
         "Max tasks": "4",
+        "Host": "vbrpx02.corp.local",
+        "Disabled": "False",
         "Runs on": "esx02.corp.local (VM: vbrpx02.corp.local)",
         "Matched by": "Veeam inventory (vcsa01.corp.local)"
       },
@@ -345,10 +347,10 @@ const MODEL = {
         "source": "Veeam inventory (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "df05345e-c00c-401b-9704-d15c4f50e1ba"
+      "runsOn": "9648fec4-aa45-476f-b081-f99aa4b4845f"
     },
     {
-      "id": "gp:5885539f-45b1-4261-a067-6f9a7115a882",
+      "id": "gp:4161c884-0769-4c23-95dd-5c9e5b0cb7a0",
       "kind": "proxy",
       "name": "repo01.corp.local",
       "sub": "General-purpose proxy",
@@ -356,8 +358,8 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Max tasks": "4",
         "Type": "GeneralPurposeProxy",
+        "Max tasks": "4",
         "Runs on": "Unknown / physical"
       },
       "placement": {
@@ -366,7 +368,7 @@ const MODEL = {
       }
     },
     {
-      "id": "cdp:7b331692-8dbf-469c-8210-cdb2f7bd07e3",
+      "id": "cdp:f27ff031-c3f0-4033-a37e-e07ce147e1ac",
       "kind": "proxy",
       "name": "vbrpx02.corp.local",
       "sub": "CDP proxy",
@@ -374,11 +376,11 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Disabled": "False",
-        "Cache path": "/var/lib/veeam/veeam-cdp",
-        "Host": "vbrpx02.corp.local",
         "Type": "CdpProxy",
+        "Cache path": "/var/lib/veeam/veeam-cdp",
         "Cache size": "100 GB",
+        "Host": "vbrpx02.corp.local",
+        "Disabled": "False",
         "Runs on": "esx02.corp.local (VM: vbrpx02.corp.local)",
         "Matched by": "Veeam inventory (vcsa01.corp.local)"
       },
@@ -388,10 +390,10 @@ const MODEL = {
         "source": "Veeam inventory (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "df05345e-c00c-401b-9704-d15c4f50e1ba"
+      "runsOn": "9648fec4-aa45-476f-b081-f99aa4b4845f"
     },
     {
-      "id": "09513c53-2223-426b-aa9c-ac628f8c076b",
+      "id": "d7fc543a-e3a9-44fc-8a53-046426fb82f7",
       "kind": "server",
       "name": "tape01.corp.local",
       "sub": "Tape server",
@@ -408,33 +410,33 @@ const MODEL = {
       }
     },
     {
-      "id": "tapelib:dde177e2-2fec-49b6-9fbd-c7faa363eef6",
+      "id": "tapelib:d5bf64e3-dd84-4556-81cc-72408ec6a0ca",
       "kind": "server",
       "name": "HPE MSL3040",
       "sub": "Tape library · MSL G3 Series",
       "badges": [],
       "details": {
+        "Type": "Automated",
+        "Slots": "40",
         "Tape server": "tape01.corp.local",
         "Drives": "2",
-        "Slots": "40",
-        "Type": "Automated",
         "State": "Online"
       }
     },
     {
-      "id": "cloud:baf8d778-4de3-4aec-92a2-3d41dbe82775",
+      "id": "cloud:5f5fa72e-5e78-4900-baef-c6dee26dd6d4",
       "kind": "repo",
       "name": "cc.provider.example",
       "sub": "Cloud Connect service provider",
       "badges": [],
       "details": {
-        "Description": "Offsite backups",
         "Port": "6180",
+        "Description": "Offsite backups",
         "Cloud repositories": "Cloud-Repo-01"
       }
     },
     {
-      "id": "vlab:4ae49253-0969-4e36-be1b-bdabc9201f6e",
+      "id": "vlab:1ca440a7-4efe-46f9-92d8-5f94c2b74ac2",
       "kind": "server",
       "name": "Lab01",
       "sub": "SureBackup virtual lab",
@@ -449,10 +451,10 @@ const MODEL = {
         "source": "Virtual lab host (VBR)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
-      "id": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "id": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "repo",
       "name": "Repo01-ReFS",
       "sub": "Windows repository",
@@ -460,11 +462,11 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Capacity": "40,000 GB",
-        "Host": "repo01.corp.local",
-        "Path": "E:\\Backups",
         "Type": "WinLocal",
+        "Path": "E:\\Backups",
+        "Capacity": "40,000 GB",
         "Free": "12,000 GB",
+        "Host": "repo01.corp.local",
         "Runs on": "Unknown / physical"
       },
       "usage": 0.7,
@@ -474,28 +476,28 @@ const MODEL = {
       }
     },
     {
-      "id": "9a81d8c6-2c7e-4369-9d64-e285d13240e5",
+      "id": "6635a392-bdab-44cf-81d2-0af3504e18a1",
       "kind": "object",
       "name": "Wasabi-Offsite",
       "sub": "Object storage · WasabiCloud",
       "badges": [],
       "details": {
-        "Gateway": "repo01.corp.local",
         "Type": "WasabiCloud",
+        "Gateway": "repo01.corp.local",
         "Connection mode": "Gateway",
         "Host": "Gateway"
       }
     },
     {
-      "id": "8919135a-ff55-4359-989f-242c379e63de",
+      "id": "8babc65f-0d77-41b5-8c5c-3d4e184824a0",
       "kind": "repo",
       "name": "DataDomain01",
       "sub": "Dedup appliance · DDBoost",
       "badges": [],
       "details": {
-        "Host": "Gateway (auto)",
-        "Path": "ddboost://dd01.corp.local:Repository@/",
         "Type": "DDBoost",
+        "Path": "ddboost://dd01.corp.local:Repository@/",
+        "Host": "Gateway (auto)",
         "Runs on": "esx01.corp.local (VM: VBR-Server)",
         "Matched by": "PowerCLI (vcsa01.corp.local)",
         "IP": "10.0.0.10 (VM guest)"
@@ -506,19 +508,19 @@ const MODEL = {
         "source": "PowerCLI (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
-      "id": "4fd9c9ee-d5d2-43f0-8ff9-63deaa7a9fea",
+      "id": "b96c6d55-629b-4732-806c-0ed778bfaf0e",
       "kind": "repo",
       "name": "StoreOnce01",
       "sub": "Dedup appliance · HPStoreOnceIntegration",
       "badges": [],
       "details": {
-        "Host": "Gateway",
-        "Gateway": "repo01.corp.local",
-        "Path": "storeonce://so01.corp.local:Catalyst01@/",
         "Type": "HPStoreOnceIntegration",
+        "Path": "storeonce://so01.corp.local:Catalyst01@/",
+        "Gateway": "repo01.corp.local",
+        "Host": "Gateway",
         "Runs on": "esx01.corp.local (VM: VBR-Server)",
         "Matched by": "PowerCLI (vcsa01.corp.local)",
         "IP": "10.0.0.10 (VM guest)"
@@ -529,10 +531,10 @@ const MODEL = {
         "source": "PowerCLI (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "504e214e-c8ce-473f-8fde-f6d550ae303c"
+      "runsOn": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b"
     },
     {
-      "id": "931765b5-bb6a-4c2c-a3cd-7f34ed8d9cb0",
+      "id": "eba0b826-bd59-4485-986b-aec0c734a5de",
       "kind": "repo",
       "name": "LHR01",
       "sub": "Hardened Linux repository",
@@ -540,27 +542,27 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Capacity": "100,000 GB",
-        "Host": "lhr01.corp.local",
-        "Path": "/mnt/veeam",
         "Type": "LinuxHardened",
+        "Path": "/mnt/veeam",
+        "Capacity": "100,000 GB",
         "Free": "61,000 GB",
+        "Host": "lhr01.corp.local",
         "SOBR extent of": "SOBR-Immutable",
         "Runs on": "esx02.corp.local (VM: lhr01)",
         "Matched by": "Veeam inventory (vcsa01.corp.local)"
       },
       "usage": 0.39,
-      "inSobr": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "inSobr": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "placement": {
         "host": "esx02.corp.local",
         "vm": "lhr01",
         "source": "Veeam inventory (vcsa01.corp.local)",
         "platform": "vi"
       },
-      "runsOn": "df05345e-c00c-401b-9704-d15c4f50e1ba"
+      "runsOn": "9648fec4-aa45-476f-b081-f99aa4b4845f"
     },
     {
-      "id": "1bb99bcb-0d64-4e9c-bee5-a7f013df0444",
+      "id": "4f97256a-1885-4b31-bef9-d0ede5861e88",
       "kind": "repo",
       "name": "LHR02",
       "sub": "Hardened Linux repository",
@@ -568,20 +570,20 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Host": "lhr02.corp.local",
-        "Path": "/mnt/veeam",
         "Type": "LinuxHardened",
+        "Path": "/mnt/veeam",
+        "Host": "lhr02.corp.local",
         "SOBR extent of": "SOBR-Immutable",
         "Runs on": "Unknown / physical"
       },
-      "inSobr": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "inSobr": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "placement": {
         "host": null,
         "note": "Not found in the vSphere / Hyper-V inventory (physical or unmanaged)"
       }
     },
     {
-      "id": "c69383ed-b29d-4b94-9e11-2c8c28235b2c",
+      "id": "1c8e5039-1f29-4fab-94e0-05af3b798028",
       "kind": "repo",
       "name": "Application Backup Repository",
       "sub": "Application Backup Repository",
@@ -589,10 +591,10 @@ const MODEL = {
         "M"
       ],
       "details": {
-        "Type": "ApplicationBackupRepository",
-        "Host": "abr01.corp.local",
         "Retention (days)": "2",
         "Path": "veeam-stg-abr01/Application_Backup_Repository",
+        "Type": "ApplicationBackupRepository",
+        "Host": "abr01.corp.local",
         "Runs on": "Unknown / physical"
       },
       "placement": {
@@ -601,28 +603,28 @@ const MODEL = {
       }
     },
     {
-      "id": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "id": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "kind": "sobr",
       "name": "SOBR-Immutable",
       "sub": "Scale-out repository · 2 extents",
       "badges": [],
       "details": {
-        "Archive tier": "—",
         "Performance tier": "LHR01, LHR02",
+        "Archive tier": "—",
         "Capacity tier": "Wasabi-Offsite",
         "Extent hosts": "LHR01 → esx02.corp.local; LHR02 → Unknown"
       },
       "extents": [
-        "931765b5-bb6a-4c2c-a3cd-7f34ed8d9cb0",
-        "1bb99bcb-0d64-4e9c-bee5-a7f013df0444"
+        "eba0b826-bd59-4485-986b-aec0c734a5de",
+        "4f97256a-1885-4b31-bef9-d0ede5861e88"
       ],
       "capacity": [
-        "9a81d8c6-2c7e-4369-9d64-e285d13240e5"
+        "6635a392-bdab-44cf-81d2-0af3504e18a1"
       ],
       "placeLabel": "Extents: esx02 / Unknown"
     },
     {
-      "id": "679ca3c6-da11-4ddc-9d90-1b54f7013611",
+      "id": "92b2f9e9-4df9-4e7d-98e0-3dc196f55580",
       "kind": "agent",
       "name": "Physical Windows Servers",
       "sub": "Veeam Agent · Individual computers",
@@ -630,12 +632,12 @@ const MODEL = {
         "A"
       ],
       "details": {
-        "Type": "Individual computers",
-        "Computers": "3"
+        "Computers": "3",
+        "Type": "Individual computers"
       }
     },
     {
-      "id": "6156642d-2ec8-49d2-b722-3cbd94402765",
+      "id": "e85a5ce9-3739-48e2-8032-bfb6fd76ada5",
       "kind": "agent",
       "name": "Linux AD OU",
       "sub": "Veeam Agent · Microsoft Active Directory objects",
@@ -643,8 +645,8 @@ const MODEL = {
         "A"
       ],
       "details": {
-        "Type": "Microsoft Active Directory objects",
-        "Computers": "3"
+        "Computers": "3",
+        "Type": "Microsoft Active Directory objects"
       }
     },
     {
@@ -658,7 +660,7 @@ const MODEL = {
       "details": {}
     },
     {
-      "id": "9d046497-e995-47dd-a007-510a40a6e678",
+      "id": "7817299c-a57e-456e-ba30-3318a8f139ba",
       "kind": "object",
       "name": "Vault-Archive",
       "sub": "Object storage · VeeamVaultAzureArchive",
@@ -668,7 +670,7 @@ const MODEL = {
       }
     },
     {
-      "id": "69e47728-be8a-4673-b93a-0b55ea444612",
+      "id": "0289f7d6-b031-4754-aaac-04957cdb6ef7",
       "kind": "server",
       "name": "oldsrv.corp.local",
       "sub": "Managed server · Windows",
@@ -685,16 +687,16 @@ const MODEL = {
   ],
   "links": [
     {
-      "source": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
-      "target": "9a81d8c6-2c7e-4369-9d64-e285d13240e5",
+      "source": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
+      "target": "6635a392-bdab-44cf-81d2-0af3504e18a1",
       "kind": "copy",
       "jobs": [
         "Capacity tier offload"
       ]
     },
     {
-      "source": "35a2a8b0-a6c7-4460-9390-8d332f766bf2",
-      "target": "46e8c0c4-e4ee-4605-85de-b17c21a7dd04",
+      "source": "102a2659-da25-43db-a0c2-4d169120a097",
+      "target": "d3c1dccf-8c65-4882-88a5-fa544e66b1cc",
       "kind": "data",
       "jobs": [
         "VMware-Prod-Daily",
@@ -703,8 +705,8 @@ const MODEL = {
       ]
     },
     {
-      "source": "35a2a8b0-a6c7-4460-9390-8d332f766bf2",
-      "target": "4ef5583d-05d8-4bc4-8db7-22bc79f98b69",
+      "source": "102a2659-da25-43db-a0c2-4d169120a097",
+      "target": "8f386f9d-50fc-432f-a030-1a840ef3ffc4",
       "kind": "data",
       "jobs": [
         "VMware-Prod-Daily",
@@ -713,120 +715,120 @@ const MODEL = {
       ]
     },
     {
-      "source": "46e8c0c4-e4ee-4605-85de-b17c21a7dd04",
-      "target": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "source": "d3c1dccf-8c65-4882-88a5-fa544e66b1cc",
+      "target": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "kind": "data",
       "jobs": [
         "VMware-Prod-Daily"
       ]
     },
     {
-      "source": "4ef5583d-05d8-4bc4-8db7-22bc79f98b69",
-      "target": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "source": "8f386f9d-50fc-432f-a030-1a840ef3ffc4",
+      "target": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "kind": "data",
       "jobs": [
         "VMware-Prod-Daily"
       ]
     },
     {
-      "source": "46e8c0c4-e4ee-4605-85de-b17c21a7dd04",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "d3c1dccf-8c65-4882-88a5-fa544e66b1cc",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "auto",
       "jobs": [
         "VMware-Dev"
       ]
     },
     {
-      "source": "4ef5583d-05d8-4bc4-8db7-22bc79f98b69",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "8f386f9d-50fc-432f-a030-1a840ef3ffc4",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "auto",
       "jobs": [
         "VMware-Dev"
       ]
     },
     {
-      "source": "ac7e3774-ae40-4f27-b0bb-2e82c10a9f10",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "a2aadf99-c735-4445-95ee-962b51e0e6fc",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "data",
       "jobs": [
         "HyperV-Daily"
       ]
     },
     {
-      "source": "7cd1dcdd-1496-4ae9-85fc-a18290620964",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "381be38d-0b88-4b7a-b46a-a2b8077ecfb8",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "data",
       "jobs": [
         "HyperV-Daily"
       ]
     },
     {
-      "source": "fe607765-16aa-4f66-9fd8-874b593b9136",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "5c0c21cc-5cfc-4f90-ad38-a5090af884c8",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "auto",
       "jobs": [
         "AHV-Daily"
       ]
     },
     {
-      "source": "f5f33677-2f22-4817-a071-46e92027da9d",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "0b4b4062-d3cc-4d5d-9d15-2c8f6aa5e8d7",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "inferred",
       "jobs": [
         "Proxmox-Daily"
       ]
     },
     {
-      "source": "e91808d6-3dfc-4c1c-8465-99af9fab56ed",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "6fe6e0b7-d414-407b-a1c2-466c81789f58",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "inferred",
       "jobs": [
         "Proxmox-Daily"
       ]
     },
     {
-      "source": "8ec0f9fd-2770-4c9c-a165-76564f3d550d",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "772b39f6-82aa-4bec-b7f5-40f23028ba47",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "auto",
       "jobs": [
         "VME-Daily"
       ]
     },
     {
-      "source": "46e8c0c4-e4ee-4605-85de-b17c21a7dd04",
-      "target": "df05345e-c00c-401b-9704-d15c4f50e1ba",
+      "source": "d3c1dccf-8c65-4882-88a5-fa544e66b1cc",
+      "target": "9648fec4-aa45-476f-b081-f99aa4b4845f",
       "kind": "copy",
       "jobs": [
         "VMware-Replica-DR"
       ]
     },
     {
-      "source": "4ef5583d-05d8-4bc4-8db7-22bc79f98b69",
-      "target": "df05345e-c00c-401b-9704-d15c4f50e1ba",
+      "source": "8f386f9d-50fc-432f-a030-1a840ef3ffc4",
+      "target": "9648fec4-aa45-476f-b081-f99aa4b4845f",
       "kind": "copy",
       "jobs": [
         "VMware-Replica-DR"
       ]
     },
     {
-      "source": "ac7e3774-ae40-4f27-b0bb-2e82c10a9f10",
-      "target": "7cd1dcdd-1496-4ae9-85fc-a18290620964",
+      "source": "a2aadf99-c735-4445-95ee-962b51e0e6fc",
+      "target": "381be38d-0b88-4b7a-b46a-a2b8077ecfb8",
       "kind": "copy",
       "jobs": [
         "HyperV-Replica-DR"
       ]
     },
     {
-      "source": "f5f33677-2f22-4817-a071-46e92027da9d",
-      "target": "e91808d6-3dfc-4c1c-8465-99af9fab56ed",
+      "source": "0b4b4062-d3cc-4d5d-9d15-2c8f6aa5e8d7",
+      "target": "6fe6e0b7-d414-407b-a1c2-466c81789f58",
       "kind": "inferred",
       "jobs": [
         "Proxmox-Replica-DR"
       ]
     },
     {
-      "source": "679ca3c6-da11-4ddc-9d90-1b54f7013611",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "92b2f9e9-4df9-4e7d-98e0-3dc196f55580",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "data",
       "jobs": [
         "Agent-Windows",
@@ -834,16 +836,16 @@ const MODEL = {
       ]
     },
     {
-      "source": "6156642d-2ec8-49d2-b722-3cbd94402765",
-      "target": "7c6e0350-153a-45c0-9a2c-77df5f8d2e1f",
+      "source": "e85a5ce9-3739-48e2-8032-bfb6fd76ada5",
+      "target": "b10e7f56-d03e-419f-bb6b-b40a5651cf90",
       "kind": "data",
       "jobs": [
         "Agent-Linux"
       ]
     },
     {
-      "source": "6156642d-2ec8-49d2-b722-3cbd94402765",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "e85a5ce9-3739-48e2-8032-bfb6fd76ada5",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "data",
       "jobs": [
         "Agent-Unix"
@@ -851,7 +853,7 @@ const MODEL = {
     },
     {
       "source": "plugins",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "data",
       "jobs": [
         "SQL-AG-Plugin",
@@ -859,8 +861,8 @@ const MODEL = {
       ]
     },
     {
-      "source": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
-      "target": "9a81d8c6-2c7e-4369-9d64-e285d13240e5",
+      "source": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
+      "target": "6635a392-bdab-44cf-81d2-0af3504e18a1",
       "kind": "copy",
       "jobs": [
         "Copy-to-Wasabi",
@@ -869,16 +871,16 @@ const MODEL = {
       ]
     },
     {
-      "source": "c69383ed-b29d-4b94-9e11-2c8c28235b2c",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "1c8e5039-1f29-4fab-94e0-05af3b798028",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "copy",
       "jobs": [
         "ABR-to-Repo01"
       ]
     },
     {
-      "source": "gp:5885539f-45b1-4261-a067-6f9a7115a882",
-      "target": "321cd69c-974a-4ed5-b04e-0aa3c1584cde",
+      "source": "gp:4161c884-0769-4c23-95dd-5c9e5b0cb7a0",
+      "target": "54ec7c89-6b85-4bab-8429-69fd456b0d7d",
       "kind": "auto",
       "jobs": [
         "NAS-Shares",
@@ -886,38 +888,38 @@ const MODEL = {
       ]
     },
     {
-      "source": "gp:5885539f-45b1-4261-a067-6f9a7115a882",
-      "target": "9d046497-e995-47dd-a007-510a40a6e678",
+      "source": "gp:4161c884-0769-4c23-95dd-5c9e5b0cb7a0",
+      "target": "7817299c-a57e-456e-ba30-3318a8f139ba",
       "kind": "auto",
       "jobs": [
         "NAS-Archive"
       ]
     },
     {
-      "source": "504e214e-c8ce-473f-8fde-f6d550ae303c",
-      "target": "cdp:7b331692-8dbf-469c-8210-cdb2f7bd07e3",
+      "source": "36abe579-ebfe-4f1a-a2f1-cf894cefdc9b",
+      "target": "cdp:f27ff031-c3f0-4033-a37e-e07ce147e1ac",
       "kind": "auto",
       "jobs": [
         "CDP-SQL"
       ]
     },
     {
-      "source": "cdp:7b331692-8dbf-469c-8210-cdb2f7bd07e3",
-      "target": "df05345e-c00c-401b-9704-d15c4f50e1ba",
+      "source": "cdp:f27ff031-c3f0-4033-a37e-e07ce147e1ac",
+      "target": "9648fec4-aa45-476f-b081-f99aa4b4845f",
       "kind": "copy",
       "jobs": [
         "CDP-SQL"
       ]
     },
     {
-      "source": "gp:5885539f-45b1-4261-a067-6f9a7115a882",
-      "target": "9a81d8c6-2c7e-4369-9d64-e285d13240e5",
+      "source": "gp:4161c884-0769-4c23-95dd-5c9e5b0cb7a0",
+      "target": "6635a392-bdab-44cf-81d2-0af3504e18a1",
       "kind": "gateway",
       "jobs": []
     },
     {
-      "source": "gp:5885539f-45b1-4261-a067-6f9a7115a882",
-      "target": "4fd9c9ee-d5d2-43f0-8ff9-63deaa7a9fea",
+      "source": "gp:4161c884-0769-4c23-95dd-5c9e5b0cb7a0",
+      "target": "b96c6d55-629b-4732-806c-0ed778bfaf0e",
       "kind": "gateway",
       "jobs": []
     }
@@ -1765,40 +1767,26 @@ const MODEL = {
       ]
     },
     {
-      "name": "sap01 SAP backint backup (Repo01-ReFS)",
-      "job": "sap01 SAP backint backup (Repo01-ReFS)",
-      "created": "2026-10-26 20:15",
+      "name": "SQL-AG-Plugin - SQLNODE01",
+      "job": "SQL-AG-Plugin",
+      "created": "2026-10-27 21:10",
       "repository": "Repo01-ReFS",
-      "platform": "SAP",
-      "restorePoints": 2,
-      "lastBackup": "2026-10-27 20:15",
-      "onDisk": 34359738368,
-      "objects": [
-        {
-          "name": "sap01",
-          "restorePoints": 2,
-          "lastBackup": "2026-10-27 20:15",
-          "onDisk": 34359738368
-        }
-      ]
+      "platform": "Microsoft SQL Server on Windows",
+      "lastBackup": "2026-10-27 21:10",
+      "onDisk": 15032385536,
+      "objects": [],
+      "group": "Microsoft SQL"
     },
     {
-      "name": "SQL-AG-Plugin\\sqlnode01 Microsoft SQL backup (Repo01-ReFS)",
-      "job": "SQL-AG-Plugin",
-      "created": "2026-10-25 21:00",
+      "name": "sap01",
+      "job": "sap01 SAP backint backup (Repo01-ReFS)",
+      "created": "2026-10-27 20:15",
       "repository": "Repo01-ReFS",
-      "platform": "Microsoft SQL Server",
-      "restorePoints": 3,
-      "lastBackup": "2026-10-27 21:00",
-      "onDisk": 15032385536,
-      "objects": [
-        {
-          "name": "sqlnode01",
-          "restorePoints": 3,
-          "lastBackup": "2026-10-27 21:00",
-          "onDisk": 15032385536
-        }
-      ]
+      "platform": "HANA Linux",
+      "lastBackup": "2026-10-27 20:15",
+      "onDisk": 34359738368,
+      "objects": [],
+      "group": "SAP HANA"
     },
     {
       "name": "VMware-Dev",
@@ -2510,9 +2498,13 @@ function tables() {
   document.getElementById("backupTable").innerHTML = th(["thBackup", "thJob", "thRepo", "thPlatform", "thCreated", "thPoints", "thLast", "thDisk"]) +
     bkOrder.map((i, k) => {
       const b = bks[i], objs = b.objects || [], has = objs.length > 0, open = openBackups.has(i);
-      const head = b.state === "imported" && (k === 0 || bks[bkOrder[k - 1]].state !== "imported")
+      const prev = k ? bks[bkOrder[k - 1]] : null;
+      const head = b.state === "imported" && (!prev || prev.state !== "imported")
         ? `<tr class="group"><td colspan="8">${esc(t("backupsImported"))}</td></tr>` : "";
-      return head + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}" data-i="${i}"><td><span class="caret">${has ? (open ? "▾" : "▸") : ""}</span>${esc(b.name)}${
+      // Application plug-in backups under their application, as the console's Backups view groups them
+      const ghead = b.group && !(prev && prev.group === b.group && prev.state === b.state)
+        ? `<tr class="group app"><td colspan="8">${esc(b.group)}</td></tr>` : "";
+      return head + ghead + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}${b.group ? " ingroup" : ""}" data-i="${i}"><td><span class="caret">${has ? (open ? "▾" : "▸") : ""}</span>${esc(b.name)}${
         has ? `<span class="count">(${objs.length})</span>` : ""}</td><td>${esc(b.job ?? "—")}</td><td>${esc(b.repository ?? "—")}</td><td>${esc(b.platform ?? "—")}</td>
         <td class="nowrap">${esc(b.created ?? "—")}</td><td class="num">${esc(b.restorePoints ?? "—")}</td><td class="nowrap">${esc(b.lastBackup ?? "—")}</td>
         <td class="num">${esc(fmtBytes(b.onDisk))}</td></tr>` + (has ? `<tr class="objs" data-for="${i}"${open ? "" : " hidden"}><td colspan="8"><table>${

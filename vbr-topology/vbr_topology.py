@@ -958,6 +958,31 @@ def backup_platform(platform, platform_id, job_type):
     if p == "customplatform":
         return "Image-level" if "copy" in _lc(job_type) else "Plug-in"
     return platform or None
+# Application plug-in backups, "[<job>\]<server> <application> backup (<repository>)": the console's group and platform
+PLUGIN_BACKUP_APPS = {"microsoft sql": ("Microsoft SQL", "Microsoft SQL Server on Windows"),
+                      "sap backint": ("SAP HANA", "HANA Linux"), "oracle": ("Oracle RMAN", "RMAN Linux")}
+
+
+def plugin_backup_as_console(row):
+    """
+    An application plug-in backup row as the console's Backups view shows it: under its application, named
+    "<job> - <server>" (the server alone for a job the plug-in manages), with the console's platform, the newest
+    backup as creation time, and no restore points or objects (the console shows restore points per object, and a
+    plug-in backup has no objects there). REST has no OS: Oracle RMAN is taken as Linux.
+    """
+    m = re.match(r"^(?:(.+?)\\)?(\S+) (.+) backup \((.*)\)$", row.get("name") or "")
+    if row.get("platform") != "Plug-in" or not m:
+        return
+    job, server, app = m.group(1), m.group(2), m.group(3)
+    objs = row.get("objects") or []
+    if len(objs) == 1 and _lc(objs[0].get("name")) == _lc(server):
+        server = objs[0]["name"]   # the console's spelling (SQL01 for a backup named sql01)
+    group, platform = PLUGIN_BACKUP_APPS.get(_lc(app), (app, row["platform"]))
+    row.update(name=f"{job} - {server}" if job else server, group=group, platform=platform,
+               created=row.get("lastBackup"), objects=[])
+    row.pop("restorePoints", None)
+
+
 AGENT_OS = {"windows": "Windows", "linux": "Linux", "mac": "Mac", "unix": "Unix", "solaris": "Unix", "aix": "Unix"}
 
 
@@ -1888,7 +1913,10 @@ def build_model(raw, csv_rows=()):
             **(backup_totals(vms) if vms else {}),
             "objects": named_objects(b.get("name"), [{"name": v["name"], **backup_totals({k: v})}
                                      for k, v in sorted(vms.items(), key=lambda kv: (_lc(kv[1]["name"]), kv[0]))])})
-    backup_rows.sort(key=lambda x: (_lc(x["name"]), x["repository"] or ""))
+    for r in backup_rows:
+        plugin_backup_as_console(r)
+    # Sorted by name, as the console; plug-in backups under their application, which sorts by its name
+    backup_rows.sort(key=lambda x: (_lc(x.get("group") or x["name"]), _lc(x["name"]), x["repository"] or ""))
 
     vbr = {"name": vbr_name, "base": meta.get("base"), "apiVersion": meta.get("apiVersion"),
            "build": info.get("buildVersion"), "collectedAt": meta.get("collectedAt"),

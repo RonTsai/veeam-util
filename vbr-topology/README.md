@@ -53,7 +53,7 @@ There are two collectors that produce the same diagram from one shared `template
 | Enterprise Manager | Auto-detected | `--em <host>` (or auto, when EM is installed on the VBR host) |
 | vSphere versions | vCenter and ESXi | vCenter only (with `--vcenter-user`) |
 | Plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) | Hosts and jobs | Proxmox VE and Nutanix AHV jobs only (name and repository, from `/backups`) |
-| Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) | Jobs, last run, and their backups (restore points from the backup files) | Only what `/backups` gives (no jobs, no restore point counts) |
+| Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) | Jobs, last run, and their backups, grouped by application as in the console | Only what `/backups` gives (no jobs), grouped as in the console |
 | Job protected objects | All job types, with full inventory paths | All but plug-in jobs; location is the host name |
 | Extras | Tape servers, tape libraries and tape jobs, SureBackup virtual labs, Cloud Connect service providers, Hyper-V replica jobs | — |
 

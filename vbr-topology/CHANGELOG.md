@@ -48,6 +48,9 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 
 **PowerShell**
 
+- Application plug-in backups: no property holds the server's OS. An Oracle RMAN backup shows `RMAN Windows` when its
+  repository folder says so (`VeeamPluginUser_WinRman_...`, by analogy with the `LinRman` seen in the lab), else
+  `RMAN Linux`. The other platforms are fixed: Microsoft SQL Server runs on Windows, SAP HANA on Linux.
 - Some data comes from .NET methods and internal classes that Veeam does not support (see the
   [PowerShell FAQ](https://forums.veeam.com/viewtopic.php?f=26&t=89480) on the R&D Forums):
   `SBackupOptions.GetEnterpriseServerInfo()` (Enterprise Manager), `GetHost()` (proxy and repository hosts),
@@ -116,6 +119,7 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   of 'Clusters' hierarchy"). Python then reads the jobs one at a time, leaves that one out with a warning and marks
   no proxy or repository as not used.
 - MongoDB plug-in backups are not in `/backups`, so they are missing from the Backups table.
+- Application plug-in backups: no field holds the server's OS, so Oracle RMAN backups always show `RMAN Linux`.
 - The objects of plug-in platform jobs show no location: `/api/v1/backupObjects` has no host.
 - Repositories without a host of their own (object storage, dedup appliances) show as "Unknown / physical".
 - VBR 13.2 adds REST endpoints (Red Hat OpenStack and Virtuozzo, storage copy jobs, Application Client
@@ -136,6 +140,14 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
 ## Unreleased
+
+### Changed
+
+- Both collectors: application plug-in backups (Microsoft SQL Server, Oracle RMAN, SAP HANA) show as the console's
+  Backups view does: under their application, named `<job> - <server>` (the server alone for a job the plug-in
+  manages), on the console's platform (`Microsoft SQL Server on Windows`, `RMAN Linux`, `HANA Linux`), with the
+  newest backup as creation time, and without restore points or objects (the console counts restore points per
+  object, and a plug-in backup has none there). Model: `backups[].group`.
 
 ### Fixed
 
