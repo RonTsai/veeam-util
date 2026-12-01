@@ -45,6 +45,10 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   jobs in PowerShell (`GFSOptions`) was checked in the lab with GFS off only.
 - A file backup copy job without its own encryption settings uses the source job's, but both collectors show
   the copy job's own flag.
+- Application plug-in backups show one restore point count per backup: its number of backup files, as the backup's
+  Properties count them under Files. The per-database or per-instance counts the Properties window lists (for
+  example `DemoDB_Full`, `DemoDB_Diff`, `DemoDB_Log`) are in the plug-in's own metadata, which neither PowerShell nor
+  REST exposes.
 
 **PowerShell**
 
@@ -148,8 +152,9 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 - Both collectors: application plug-in backups (Microsoft SQL Server, Oracle RMAN, SAP HANA) show as the console's
   Backups view does: under their application, named `<job> - <server>` (the server alone for a job the plug-in
   manages), on the console's platform (`Microsoft SQL Server on Windows`, `RMAN Linux`, `HANA Linux`), with the
-  console's creation time, and without restore points or objects (the console counts restore points per object, and a
-  plug-in backup has none there). A click on the application folds its backups. Model: `backups[].group`.
+  console's creation time, and without objects. Restore points are the number of backup files, as the backup's
+  Properties count them under Files (the console's Backups view shows none there). A click on the application folds
+  its backups. Model: `backups[].group`.
   The console's creation time is the time of the backup's last metadata update, which follows every backup: PowerShell
   reads it (the oib's `CreationTime`, in UTC), Python shows the newest backup file.
 

@@ -963,12 +963,13 @@ PLUGIN_BACKUP_APPS = {"microsoft sql": ("Microsoft SQL", "Microsoft SQL Server o
                       "sap backint": ("SAP HANA", "HANA Linux"), "oracle": ("Oracle RMAN", "RMAN Linux")}
 
 
-def plugin_backup_as_console(row):
+def plugin_backup_as_console(row, files=0):
     """
     An application plug-in backup row as the console's Backups view shows it: under its application, named
     "<job> - <server>" (the server alone for a job the plug-in manages), with the console's platform, the newest
-    backup as creation time, and no restore points or objects (the console shows restore points per object, and a
-    plug-in backup has no objects there). REST has no OS: Oracle RMAN is taken as Linux.
+    backup as creation time, and no objects. Restore points: the number of backup files (files), as the backup's
+    Properties count them under Files (REST gives the files no restore points). REST has no OS: Oracle RMAN is
+    taken as Linux.
     """
     m = re.match(r"^(?:(.+?)\\)?(\S+) (.+) backup \((.*)\)$", row.get("name") or "")
     if row.get("platform") != "Plug-in" or not m:
@@ -979,8 +980,7 @@ def plugin_backup_as_console(row):
         server = objs[0]["name"]   # the console's spelling (SQL01 for a backup named sql01)
     group, platform = PLUGIN_BACKUP_APPS.get(_lc(app), (app, row["platform"]))
     row.update(name=f"{job} - {server}" if job else server, group=group, platform=platform,
-               created=row.get("lastBackup"), objects=[])
-    row.pop("restorePoints", None)
+               created=row.get("lastBackup"), objects=[], restorePoints=files or None)
 
 
 AGENT_OS = {"windows": "Windows", "linux": "Linux", "mac": "Mac", "unix": "Unix", "solaris": "Unix", "aix": "Unix"}
@@ -1905,16 +1905,16 @@ def build_model(raw, csv_rows=()):
     for b in raw.get("backups") or []:
         vms = per_backup.get(b.get("id"), {})
         repo_id = b.get("repositoryId")
-        backup_rows.append({
+        row = {
             "name": b.get("name"), "job": job_name.get(backup_job_id(b, job_ids_by_name, job_name)),
             "created": _ts(b.get("creationTime")),
             "repository": b.get("repositoryName") or (nodes.get(repo_id) or {}).get("name"),
             "platform": backup_platform(b.get("platformName"), b.get("platformId"), b.get("jobType")),
             **(backup_totals(vms) if vms else {}),
             "objects": named_objects(b.get("name"), [{"name": v["name"], **backup_totals({k: v})}
-                                     for k, v in sorted(vms.items(), key=lambda kv: (_lc(kv[1]["name"]), kv[0]))])})
-    for r in backup_rows:
-        plugin_backup_as_console(r)
+                                     for k, v in sorted(vms.items(), key=lambda kv: (_lc(kv[1]["name"]), kv[0]))])}
+        plugin_backup_as_console(row, len({f for v in vms.values() for f in v["files"]}))
+        backup_rows.append(row)
     # Sorted by name, as the console; plug-in backups under their application, which sorts by its name
     backup_rows.sort(key=lambda x: (_lc(x.get("group") or x["name"]), _lc(x["name"]), x["repository"] or ""))
 

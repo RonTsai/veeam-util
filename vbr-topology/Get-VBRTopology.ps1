@@ -1333,8 +1333,9 @@ foreach ($k in $vmsByBackup.Keys) {
         $o = [ordered]@{ name = $vms[$_].Name }; $t = Get-BackupTotals @{ $_ = $vms[$_] } $true; foreach ($x in $t.Keys) { $o[$x] = $t[$x] }; $o })
     # Application plug-in backups as the console shows them: under their application, named "<job> - <server>" (the
     # server alone for a job the plug-in manages: the name of the backup's oib, else taken from the backup name),
-    # with the console's platform, the newest backup as creation time, and no restore points or objects (the console
-    # shows restore points per object, and a plug-in backup has no objects there). No property holds the OS: the
+    # with the console's platform, the newest backup as creation time, and no objects. Restore points: the number of
+    # backup files, as the backup's Properties count them under Files (the console's Backups view shows none for a
+    # plug-in backup, and its per-database counts are not exposed). No property holds the OS: the
     # repository folder of an Oracle backup ("VeeamPluginUser_LinRman_...") tells Windows from Linux
     $jt = "$($b.JobType)"
     if ($jt -match $pluginBackupTypes) {
@@ -1353,7 +1354,7 @@ foreach ($k in $vmsByBackup.Keys) {
                           else { "$($b.TypeToString)" -replace ' Backup$', '' })
         if ($jt -match 'MSSQL') { $row["platform"] = "Microsoft SQL Server on Windows" } elseif ($jt -match 'SapHana') { $row["platform"] = "HANA Linux" }
         elseif ($jt -match 'OracleRMAN') { $row["platform"] = $(if ("$(Get-Prop $b @('DirPath'))" -match 'WinRman') { "RMAN Windows" } else { "RMAN Linux" }) }
-        $row["created"] = $row["lastBackup"]; $row.Remove("restorePoints"); $row["objects"] = @()
+        $row["created"] = $row["lastBackup"]; $row["objects"] = @()
     }
     $BackupRows.Add($row)
 }
