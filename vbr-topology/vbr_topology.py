@@ -415,22 +415,31 @@ def backup_job_id(b, job_ids_by_name, known_ids):
 def collect_last_sessions(client, raw):
     """
     The last session of the jobs /jobs/states does not cover (plug-in platform jobs, found in /backups)
-    and of the configuration backup: one request each, newest session first.
+    and of the configuration backup: one request each, newest session first. A job state without a lastRun
+    (disabled jobs) but with a sessionId: that session.
     """
     known = {x.get("id") for x in raw.get("jobStates") or []} | {j.get("id") for j in raw.get("jobs") or []}
     wanted = {b.get("jobId") for b in raw.get("backups") or [] if b.get("jobId") and b.get("jobId") not in known}
-    queries = {jid: f"jobIdFilter={jid}" for jid in wanted}
+    queries = {jid: f"?jobIdFilter={jid}" for jid in wanted}
     if raw.get("configBackup"):
-        queries["configBackup"] = "typeFilter=ConfigurationBackup"
+        queries["configBackup"] = "?typeFilter=ConfigurationBackup"
+    for x in raw.get("jobStates") or []:
+        if x.get("id") and x.get("sessionId") and not x.get("lastRun"):
+            queries[x["id"]] = "/" + urllib.parse.quote(str(x["sessionId"]))
     if not queries:
         return
 
     def last(item):
         key, q = item
         try:
-            res = client._request("GET", f"/api/v1/sessions?{q}&orderColumn=CreationTime&orderAsc=false&limit=1")
-            s = (res.get("data") or [None])[0] if isinstance(res, dict) else None
+            if q.startswith("/"):
+                s = client._request("GET", f"/api/v1/sessions{q}")
+            else:
+                res = client._request("GET", f"/api/v1/sessions{q}&orderColumn=CreationTime&orderAsc=false&limit=1")
+                s = (res.get("data") or [None])[0] if isinstance(res, dict) else None
         except Exception:  # noqa: BLE001 - the job just shows no last run
+            return key, None
+        if not isinstance(s, dict):
             return key, None
         if not s:
             return key, None
@@ -557,6 +566,25 @@ def _obj(item):
     return item.get("inventoryObject", item) if isinstance(item, dict) else {}
 
 
+def hv_urn_host(o):
+    """
+    The Hyper-V host of a VM in a cluster: hostName is the cluster, the host is only in the urn
+    ("Host:HVNODE01;Vm:app01"). None when the urn names no other host.
+    """
+    if o.get("platform") != "HyperV":
+        return None
+    m = re.search(r"(?:^|;)Host:([^;]+)", o.get("urn") or "")
+    h = m.group(1).strip() if m else None
+    hn = _lc(o.get("hostName"))
+    return h if h and _lc(h) != hn and _lc(h) != hn.split(".")[0] else None
+
+
+def object_location(o):
+    """Where a job object is: its host, or cluster\\host for a Hyper-V VM in a cluster (as PowerShell)."""
+    h = hv_urn_host(o)
+    return f"{o.get('hostName')}\\{h}" if h and o.get("hostName") else o.get("hostName")
+
+
 def job_objects(j, names):
     """
     A job's protected objects for the report: VMs / containers, protection groups, file shares,
@@ -582,10 +610,10 @@ def job_objects(j, names):
     vms = j.get("virtualMachines") or {}
     for inc in vms.get("includes") or []:
         o = _obj(inc)
-        add(o.get("name"), o.get("type"), o.get("hostName"), vm_size(o))
+        add(o.get("name"), o.get("type"), object_location(o), vm_size(o))
     for exc in (vms.get("excludes") or {}).get("vms") or []:
         o = _obj(exc)
-        add(o.get("name"), o.get("type"), o.get("hostName"), vm_size(o), True)
+        add(o.get("name"), o.get("type"), object_location(o), vm_size(o), True)
     for c in j.get("computers") or []:
         if c.get("type") == "ProtectionGroup":
             add(c.get("name"), "Protection group", pg_type_name(c.get("protectionGroupType")))
@@ -1600,6 +1628,18 @@ def build_model(raw, csv_rows=()):
         if n["kind"] == "proxy":
             proxies_by_type.setdefault(n["details"].get("_ptype"), []).append(n["id"])
 
+    def hv_member_host(o):
+        h = hv_urn_host(o)
+        if not h:
+            return None
+        cluster = _lc(o.get("hostName"))
+        for x in servers.values():
+            n = _lc(x.get("name"))
+            if (n == _lc(h) or n.split(".")[0] == _lc(h)) and x.get("id") in nodes and \
+                    (not x.get("parentHostName") or _lc(x.get("parentHostName")) in (cluster, cluster.split(".")[0])):
+                return x.get("name")
+        return None
+
     def source_node(host, platform):
         s = by_name.get(_lc(host))
         if s and s["id"] in nodes:
@@ -1628,7 +1668,12 @@ def build_model(raw, csv_rows=()):
     # Last run and result: /jobs/states, else the job's last session (plug-in jobs, configuration backup)
     job_state = {x.get("id"): {"lastRun": _ts(x.get("lastRun")), "lastResult": x.get("lastResult"), "status": x.get("status")}
                  for x in raw.get("jobStates") or [] if x.get("id")}
-    job_state.update({jid: v for jid, v in (raw.get("lastSessions") or {}).items() if jid not in job_state})
+    for jid, v in (raw.get("lastSessions") or {}).items():
+        if jid not in job_state:
+            job_state[jid] = v
+        elif not job_state[jid].get("lastRun"):
+            # A disabled job's state has no lastRun: its last session (sessionId) gives the time
+            job_state[jid].update({"lastRun": v.get("lastRun"), "lastResult": job_state[jid].get("lastResult") or v.get("lastResult")})
 
     def state_disabled(jid):
         # /jobs/states status: Disabled, or another state (enabled); None when the job is not there
@@ -1665,7 +1710,8 @@ def build_model(raw, csv_rows=()):
         for inc in includes:
             obj = _obj(inc)
             if obj.get("hostName"):
-                hosts.add(obj["hostName"])
+                # A Hyper-V VM in a cluster: its member host when the report has it (as PowerShell), else the cluster
+                hosts.add(hv_member_host(obj) or obj["hostName"])
         is_agent = "agent" in jtl or "computer" in jtl
         is_copy = "copy" in jtl
         # Protection groups of an agent job; source jobs of a backup copy / SureBackup job

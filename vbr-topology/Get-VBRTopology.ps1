@@ -1185,18 +1185,30 @@ foreach ($b in @($backups | Where-Object { $_ -and "$($_.JobType)" -eq "VmbApiPo
     try { $children = @($b.FindChildBackups()); $files = @($b.GetAllChildrenStorages()) }
     catch { if ($typeByJob["$(Get-Prop $b @('JobId'))"]) { $rpFailed["$($b.Id)"] = "$($b.Name)"; if (-not $rpError) { $rpError = $_.Exception.Message } }; continue }
     $vmOf = @{}
+    # GetObjectOibsAll() of a child gives its first restore point: its time is the console's creation time (it can
+    # differ from the file's by hours), and a corrupted one names its file (StorageId), which is not counted
+    $oibFirst = @{}; $corruptFiles = @{}
     foreach ($c in $children) {
         if (-not $c) { continue }
         $cid = "$($c.Id)"; $childIds[$cid] = $true
         # A child backup is named "<VM> Backup" or "<VM> Backup <n>"
         $vn = "$(Get-Prop $c @('VmName', 'ObjectName'))"; if (-not $vn) { $vn = "$($c.Name)" -replace ' Backup( \d+)?$', '' }
         $vmOf[$cid] = $vn
+        try {
+            foreach ($o in @($c.GetObjectOibsAll())) {
+                if (-not $o) { continue }
+                $ot = Get-Prop $o @("CreationTime")
+                if ($ot -and (-not $oibFirst[$cid] -or $ot -lt $oibFirst[$cid])) { $oibFirst[$cid] = $ot }
+                if ($o.IsCorrupted -eq $true -and $o.StorageId) { $corruptFiles["$($o.StorageId)"] = $true }
+            }
+        } catch { }
     }
     foreach ($f in $files) {
         if (-not $f) { continue }
         $bid = "$($f.BackupId)"
-        Add-BackupPoint $vms $bid $(if ($vmOf.ContainsKey($bid)) { $vmOf[$bid] } else { $bid }) "$($f.Id)" (Get-Prop $f @("CreationTime")) $f
+        Add-BackupPoint $vms $bid $(if ($vmOf.ContainsKey($bid)) { $vmOf[$bid] } else { $bid }) "$($f.Id)" (Get-Prop $f @("CreationTime")) $f (-not $corruptFiles.ContainsKey("$($f.Id)"))
     }
+    foreach ($k in $oibFirst.Keys) { if ($vms.Contains($k)) { $vms[$k].First = $oibFirst[$k] } }
 }
 # Application plug-in backups (Microsoft SQL Server, SAP backint, Oracle RMAN, ...): Get-VBRRestorePoint refuses them;
 # their backup files are read with GetAllChildrenStorages() (one file per restore point), under the server the

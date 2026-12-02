@@ -67,7 +67,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   `GetContainer()` (repository capacity and free space), `GetActualGateways()` (gateways),
   `GetTargetRepository()` and `GetProxy()` (job targets and proxies), `GetPhysicalHost()` (plug-in platform
   type), `Info.Info` (vCenter / ESXi versions), `GetStorage()` (size of a restore point's backup file),
-  `FindChildBackups()` / `GetAllChildrenStorages()` (restore points of plug-in platform backups), `GetJob()` /
+  `FindChildBackups()` / `GetAllChildrenStorages()` / `GetObjectOibsAll()` (restore points, corrupted points and
+  creation time of plug-in platform backups), `GetJob()` /
   `GetParentJob()` (retention of application plug-in jobs) and
   `FindLastSession()` (a job's last run and result). Each call is wrapped, so a change in a VBR update
   leaves that detail empty instead of stopping the scan.
@@ -77,8 +78,9 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   backups: `Get-VBRBackup` does not return them.
 - Cloud Director backups show VM names with a suffix (`DC-01-ZDsW`) and count each VM's restore points
   from the vApp's, so they can differ from the console.
-- A backup's creation time is its oldest backup file, as `CreationTime` can be the date of a VBR upgrade;
-  for a copied or imported backup the console shows a later date.
+- A backup's creation time is its oldest backup file (for plug-in platform backups its oldest restore point, as the
+  console), as `CreationTime` can be the date of a VBR upgrade; for a copied or imported backup the console shows a
+  later date.
 - No last run (and so no last result) for Entra ID tenant backups: VBR v13.1 has no Entra ID session cmdlet.
 - Entra ID tenant backup jobs have no enabled / disabled state (only `EnableSchedule`), so they always show
   as enabled.
@@ -144,7 +146,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   imported flag for backups, no `immutableUntil` for backup files (the field is documented but was not returned in the
   lab), and no Enterprise Manager registration.
 - Corrupted restore points are left out of the counts with REST 1.3-rev3 (`isCorrupted`), as the console does.
-  Older versions cannot tell them apart and count them.
+  Older versions cannot tell them apart and count them. For a plug-in platform backup, REST and PowerShell can name
+  a different point of a VM as the corrupted one (on the lab, the second and the first); the count is the same.
 
 **Differences between the collectors**
 
@@ -172,6 +175,17 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Python: Application Backup Repositories from their own REST 1.3-rev3 endpoint (name and host).
 - Python: corrupted restore points are not counted (REST 1.3-rev3 `isCorrupted`), as in PowerShell and the console.
 - `test/mock_vbr_rest.py`: `MOCK_REV3=1` serves REST 1.3-rev3 as seen on the VBR v13.2 lab.
+
+### Fixed
+
+- Python: a disabled job showed no last run or result: `/jobs/states` leaves out its `lastRun`, so the time now comes
+  from its last session (`sessionId`).
+- Python: a Hyper-V VM in a cluster is drawn from its host (the cluster member in its `urn`) when the report has that
+  host, as in PowerShell, and its location shows `cluster\host`. It was drawn from the cluster.
+- PowerShell: corrupted restore points of plug-in platform backups (Nutanix AHV, Proxmox VE, HPE Morpheus VME) were
+  counted. They are left out now (`GetObjectOibsAll()` `IsCorrupted`), as in the console and Python.
+- PowerShell: the creation time of a plug-in platform backup is its oldest restore point, as in the console and
+  Python. It was the oldest backup file, which VBR can keep hours later.
 
 ### Changed
 

@@ -290,7 +290,10 @@ $global:RPs = @{
     "j2" = @((rpoint "dev01" "2026-10-26 23:00" 30), (rpoint "dev01" "2026-10-27 23:00" 2))
 }
 # Plug-in platform backup (j4): per-VM child backups and their backup files, read with internal methods
-$global:AhvChild = New-Obj @{ Id = (gid "bj4c"); Name = "web01 Backup"; JobId = (gid "j4"); JobType = "VmbApiPolicyTempJob" }
+# GetObjectOibsAll() gives the child's first restore point: its time (an hour before its file's, as VBR can keep it) is
+# the console's creation time, and it is corrupted, so its file (StorageId) is not counted: web01 shows 2, as in Python
+$global:AhvChild = New-Obj @{ Id = (gid "bj4c"); Name = "web01 Backup"; JobId = (gid "j4"); JobType = "VmbApiPolicyTempJob" } @{
+    GetObjectOibsAll = { @([pscustomobject]@{ Id = (gid "ahvoib1"); CreationTime = [datetime]"2026-10-25 00:00"; IsCorrupted = $true; StorageId = (gid "ahvf1") }) } }
 # Backup files of application plug-in and transaction log backups (one file per restore point)
 function pfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
 $global:SapPlugFiles = @((pfile "2026-10-26 20:15" 30), (pfile "2026-10-27 20:15" 2))
@@ -318,7 +321,7 @@ function agentpoint($time, $gb, $corrupted = $false) {
 $global:RPs["a1"] = @((agentpoint "2026-10-26 20:00" 60), (agentpoint "2026-10-27 20:00" 4), (agentpoint "2026-10-28 20:00" 1 $true))
 $global:RPs["bimp"] = @((rpoint "legacy01" "2026-03-02 22:00" 25), (rpoint "legacy01" "2026-03-03 22:00" 2))
 function ahvfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); BackupId = (gid "bj4c"); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
-$global:AhvFiles = @((ahvfile "2026-10-25 01:00" 20), (ahvfile "2026-10-26 01:00" 1), (ahvfile "2026-10-27 01:00" 1))
+$global:AhvFiles = @(((ahvfile "2026-10-25 01:00" 20) | ForEach-Object { $_.Id = (gid "ahvf1"); $_ }), (ahvfile "2026-10-26 01:00" 1), (ahvfile "2026-10-27 01:00" 1))
 # j1 also has a per-machine child backup that returns the same restore points (counted once); an old
 # backup without a job in the report fails and is not reported. Like VBR, Get-VBRRestorePoint refuses
 # plug-in platform backups

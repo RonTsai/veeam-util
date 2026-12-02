@@ -8,8 +8,9 @@ MOCK_JOBS_500=1 makes /jobs fail with HTTP 500 for any page that holds the third
 cannot serialize).
 MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in platform names, application plug-in /
 HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
-for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points and the
-Application Backup Repository endpoint.
+for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
+Application Backup Repository endpoint, a disabled job whose state has no lastRun (only a sessionId) and a Hyper-V
+VM in a cluster (the member host only in its urn).
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -57,6 +58,17 @@ if os.environ.get("MOCK_REV3"):
     JOBS_FAIL = {"j13": (400, "Specify job of supported platform type."), "j18": (400, "Specify job of supported platform type."),
                  "plug1": (400, "Specify job of supported platform type."),
                  "j19": (500, "ServiceUnavailable Specified argument was out of the range of valid values. (Parameter 'Type 0 doesn't exist')")}
+    # A disabled job: /jobs/states leaves out lastRun but gives the last session's id
+    for x in RAW["jobStates"]:
+        if x["id"] == "j2":
+            x.update({"status": "Disabled", "sessionId": "s-dev", "lastResult": "Success"})
+            x.pop("lastRun", None)
+    RAW.setdefault("sessions", []).append({"id": "s-dev", "jobId": "j2", "creationTime": "2026-10-09T02:33:00-07:00",
+                                           "result": {"result": "Success"}})
+    # A Hyper-V VM in a cluster: hostName is the cluster, the member host is only in the urn
+    next(j for j in RAW["jobs"] if j["id"] == "j3")["virtualMachines"]["includes"].append(
+        {"inventoryObject": {"hostName": "hvclu01.corp.local", "name": "app01", "type": "VirtualMachine",
+                             "platform": "HyperV", "urn": "Host:HVNODE01;Vm:app01", "size": "0 B"}})
     jobs = RAW["jobs"]
     RAW["jobs"] = jobs[:3] + [{"id": "j19"}, {"id": "j13"}] + jobs[3:] + [
         {"id": "app1", "name": "SQL-AG-Plugin", "type": "MsSqlBackupPolicy", "isDisabled": False}, {"id": "j18"}, {"id": "plug1"}]
@@ -151,6 +163,10 @@ class VbrHandler(BaseHTTPRequestHandler):
         if u.path in PATHS and PATHS[u.path] in RAW:
             v = RAW[PATHS[u.path]]
             return self.page(v, q) if isinstance(v, list) else self.send_json(v)
+        m = re.match(r"^/api/v1/sessions/([^/]+)$", u.path)
+        if m:
+            sess = next((x for x in RAW.get("sessions", []) if x.get("id") == m.group(1)), None)
+            return self.send_json(sess) if sess else self.send_json({}, 404)
         if u.path == "/api/v1/sessions":
             items = [x for x in RAW.get("sessions", [])
                      if ("jobIdFilter" not in q or x.get("jobId") == q["jobIdFilter"][0])
