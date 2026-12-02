@@ -163,6 +163,8 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 - Both collectors: application plug-in backups whose job was deleted (no job id) are under their own heading after
   Imported, as the console's Disk (Orphaned) node. Model: `backups[].state = "orphaned"`. Python leaves out plug-in
   backups without backup files, as PowerShell and the console do.
+- Both collectors: a repository's usage bar is orange from 80 % used and red from 90 % (it was red above 85 %), and
+  a repository 90 % full or more adds a warning (`Repository <name> is 92% full (60 GB free of 800 GB)`).
 - Python: the Backups table shows the Imported heading as "n/a" with a note, since REST backups carry no imported
   flag (model: `vbr.backupsUnavailable`).
 

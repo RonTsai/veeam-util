@@ -244,6 +244,7 @@ const DATA_ZH_RULES = [
     "VBR 無法連到 Hyper-V cluster $1。請確認叢集服務正在執行，或從 VBR 移除已不存在的 cluster。詳細: $2"],
   [/^vCenter REST \((.+)\)$/, "vCenter REST ($1)"],
   [/^ESXi hosts run different versions: (.*)$/, "ESXi 主機版本不一致: $1"],
+  [/^Repository (.+) is (\d+)% full \((.+) free of (.+)\)$/, "Repository $1 已使用 $2%（剩餘 $3，總容量 $4）"],
   [/^Restore points of (\d+) backups could not be read: (.*)\. Error: (.*)$/s, "無法讀取 $1 個備份的還原點: $2。錯誤: $3"],
   [/^(\d+) hosts?$/, "$1 台主機"],
   // Job retention: "7 days", "14 restore points", "1 year"
@@ -583,10 +584,12 @@ function render() {
     return `<rect class="placeChip${unk ? " unknown" : ""}" x="56" y="45" width="${w - 66}" height="16" rx="4"/>
       <text class="place${unk ? " unknown" : ""}" x="62" y="57">${esc(trunc(label, Math.round(30 * (w - 66) / (W - 66))))}</text>`;
   };
+  // Repository usage bar: green, orange from 80 % (getting full), red from 90 % (the collectors also warn)
+  const usageColor = u => u >= .9 ? "#e0533d" : u >= .8 ? "#f39c12" : "#00b336";
   const drawNode = n => {
     const w = n.w || W;
     const usage = n.usage != null ? `<rect x="58" y="${H - 11}" width="${w - 72}" height="4" rx="2" fill="#e6eaec"/>
-      <rect x="58" y="${H - 11}" width="${(w - 72) * Math.min(1, n.usage)}" height="4" rx="2" fill="${n.usage > .85 ? "#e0533d" : "#00b336"}"/>` : "";
+      <rect x="58" y="${H - 11}" width="${(w - 72) * Math.min(1, n.usage)}" height="4" rx="2" fill="${usageColor(n.usage)}"/>` : "";
     const unused = UNUSED.has(n.id);
     const badges = (n.badges || []).map(b => [b, ""]).concat(unused ? [["0", " unused"]] : [])
       .map(([b, c], k) => `<circle class="badge${c}" cx="${w - 6 - k * 26}" cy="0" r="12"/>

@@ -241,14 +241,14 @@
     {
       "id": "r-dd",
       "capacityGB": 800,
-      "freeGB": 700,
+      "freeGB": 60,
       "path": "ddboost://dd01.corp.local:Repository@/",
       "hostName": "Gateway (auto)"
     },
     {
       "id": "r-so",
       "capacityGB": 1000,
-      "freeGB": 600,
+      "freeGB": 170,
       "path": "storeonce://so01.corp.local:Catalyst01@/",
       "hostName": "Gateway"
     }

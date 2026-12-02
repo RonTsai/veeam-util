@@ -550,7 +550,11 @@ foreach ($r in $repos) {
     $n = Add-Node $id $kind $r.Name $label $badges @{
         Type = $t; Host = $hostName; Path = (Get-Prop $r @("FriendlyPath", "Path")); Gateway = $gw
         Capacity = (Format-GB $cap); Free = (Format-GB $free); Description = $r.Description }
-    if ($cap) { $n["usage"] = [math]::Round(1 - ([double]$free / [double]$cap), 3) }
+    if ($cap) {
+        $n["usage"] = [math]::Round(1 - ([double]$free / [double]$cap), 3)
+        # 90 % or more: the report's usage bar turns red
+        if ($n["usage"] -ge 0.9) { $script:Warnings.Add("Repository $($r.Name) is $([math]::Floor($n['usage'] * 100))% full ($(Format-GB $free) free of $(Format-GB $cap))") }
+    }
 }
 foreach ($a in $abrRepos) {
     $hid = Get-IdStr (Get-Prop $a @("Server")); if ($hid) { [void]$UsedHosts.Add($hid) }

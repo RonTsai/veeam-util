@@ -1464,6 +1464,10 @@ def build_model(raw, csv_rows=()):
         n = add_node(r["id"], kind, r.get("name"), label, badges=badges, details=details)
         if isinstance(cap, (int, float)) and cap:
             n["usage"] = round(1 - (free or 0) / cap, 3)
+            # 90 % or more: the report's usage bar turns red
+            if n["usage"] >= 0.9:
+                warnings.append(f"Repository {r.get('name')} is {int(n['usage'] * 100)}% full "
+                                f"({fmt_gb(free or 0)} free of {fmt_gb(cap)})")
 
     # Application Backup Repositories: REST has no endpoint for them, only the role on their managed server
     for s in servers.values():

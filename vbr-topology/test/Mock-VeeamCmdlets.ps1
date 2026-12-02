@@ -53,11 +53,13 @@ function Get-VBRBackupRepository([switch]$ScaleOut) {
     # GetActualGateways() returns every server that could be a gateway (as in the lab)
     $global:R5 = New-Obj @{ Id = (gid "r5"); Name = "DataDomain01"; Type = "DDBoost"; HostId = [guid]::Empty; Host = $H.vbr
         GatewayAutoDetect = $true; FriendlyPath = "ddboost://dd01.corp.local:Repository@/" } @{
-        GetActualGateways = { [pscustomobject]@{ Name = "vbr01.corp.local" }; [pscustomobject]@{ Name = "repo01.corp.local" } } }
+        GetActualGateways = { [pscustomobject]@{ Name = "vbr01.corp.local" }; [pscustomobject]@{ Name = "repo01.corp.local" } }
+        GetContainer = { [pscustomobject]@{ CachedTotalSpace = [pscustomobject]@{ InGigabytes = 800 }; CachedFreeSpace = [pscustomobject]@{ InGigabytes = 60 } } } }   # 92 % full: red, warning
     # Dedup appliance with a selected gateway: GetActualGateways() returns it
     $global:R6 = New-Obj @{ Id = (gid "r6"); Name = "StoreOnce01"; Type = "HPStoreOnceIntegration"; HostId = [guid]::Empty; Host = $H.vbr
         GatewayAutoDetect = $false; FriendlyPath = "storeonce://so01.corp.local:Catalyst01@/" } @{
-        GetActualGateways = { [pscustomobject]@{ Name = "repo01.corp.local" } } }
+        GetActualGateways = { [pscustomobject]@{ Name = "repo01.corp.local" } }
+        GetContainer = { [pscustomobject]@{ CachedTotalSpace = [pscustomobject]@{ InGigabytes = 1000 }; CachedFreeSpace = [pscustomobject]@{ InGigabytes = 170 } } } }   # 83 % full: orange
     $global:R1; $global:R4; $global:R5; $global:R6   # like VBR v12+: SOBR extents (R2, R3) are not returned; object storage (R4) is
 }
 $global:R4 = New-Obj @{ Id = (gid "r4"); Name = "Wasabi-Offsite"; Type = "WasabiCloud"; BucketName = "veeam-offsite"
