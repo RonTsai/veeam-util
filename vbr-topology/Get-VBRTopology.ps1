@@ -1388,9 +1388,16 @@ foreach ($j in $jobs) {
     try { $s = $j.FindLastSession(); if ($s) { Add-LastSession (Get-IdStr $j) (Get-Prop $s @("CreationTime")) (Get-Prop $s @("Result")) (Get-Prop $s @("State")) } } catch { }
 }
 # Plug-in jobs the plug-in manages carry their last run; one that never ran says Success without a run time,
-# which Add-LastSession leaves out (blank, as in the console)
+# which Add-LastSession leaves out (blank, as in the console). While one runs, LastRun is empty (set to the end
+# time when the run ends) and LastResult is the previous run's: keep only the state, so the row says Running
 foreach ($x in $pluginJobs) {
-    if ($x) { Add-LastSession (Get-IdStr $x) (Get-Prop $x @("LastRun")) (Get-Prop $x @("LastResult")) (Get-Prop $x @("LastState")) }
+    if (-not $x) { continue }
+    $st = "$(Get-Prop $x @('LastState'))"
+    if (-not (Get-Prop $x @("LastRun")) -and $st -and $st -notmatch '^(Stopped|Idle|None)$') {
+        $lastByJob[(Get-IdStr $x)] = @{ Time = $null; Result = ""; State = $st }
+    } else {
+        Add-LastSession (Get-IdStr $x) (Get-Prop $x @("LastRun")) (Get-Prop $x @("LastResult")) $st
+    }
 }
 # Get-VBRApplicationBackupJobSession: the jobs VBR manages for application plug-ins. Their newest session can be Idle
 # (Result None), which the console shows as status Idle with a blank last result.
@@ -1424,7 +1431,7 @@ foreach ($r in $JobRows) {
     $jid = $(if ($r.type -eq "Configuration Backup") { "cfg" } else { "$($idByName[$r.name])" })
     $ls = $lastByJob[$jid]
     # As in the console: no result without a run time, and N/A for policies the agent manages itself
-    $r["lastRun"] = $(if ($ls) { & $fmtTime $ls.Time } else { $null })
+    $r["lastRun"] = $(if ($ls -and $ls.Time) { & $fmtTime $ls.Time } else { $null })
     $running = $ls -and $ls.State -and $ls.State -notmatch '^(Stopped|Idle|None)$'
     $r["lastResult"] = $(if ($r.type -match "Agent Policy$") { "N/A" } elseif ($running) { "Running" }
                          elseif ($ls -and $ls.Result -and $ls.Result -ne "None") { $ls.Result } else { $null })

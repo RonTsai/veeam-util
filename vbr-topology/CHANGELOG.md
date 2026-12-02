@@ -172,6 +172,8 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 
 - PowerShell: a computer in an agent job of type `FailoverCluster` shows as a cluster, whatever its `BiosUuid` holds
   (the BIOS UUID check stays as a fallback).
+- PowerShell: a job its plug-in manages (`Get-VBRPluginJob`, such as Oracle RMAN) that runs at scan time shows
+  Running, not a blank row (while it runs, `LastRun` is empty and `LastResult` is the previous run's).
 
 ## v1.12.6 (2026-12-01)
 
