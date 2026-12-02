@@ -1933,6 +1933,8 @@ def build_model(raw, csv_rows=()):
     jobs_err = (raw.get("_errors") or {}).get("jobs")
     if jobs_err and (not jobs or "positions" in jobs_err):
         vbr["jobsUnavailable"] = True
+    # REST backups have no imported flag: the report cannot show the console's Disk (Imported)
+    vbr["backupsUnavailable"] = {"imported": "restImported"}
     return {
         "generatedAt": dt.datetime.now().isoformat(timespec="seconds"),
         "vbr": vbr,

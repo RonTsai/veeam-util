@@ -53,7 +53,9 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
     the job's protected objects)
   - `warnings[]`, `vbr`, `lang` (`vbr`: `name, base, apiVersion, build, collectedAt, toolVersion`, optionally
     `toolCommit`: this tool's version and, in a git clone, its commit, shown in the report header; `jobsUnavailable`:
-    true when not all jobs could be read, so no proxy or repository is marked as not used)
+    true when not all jobs could be read, so no proxy or repository is marked as not used;
+    `backupsUnavailable`: `{state: note code}` when the collector cannot tell a backup state, such as `imported`,
+    shown as an Imported heading with "n/a" and the footnote `note_<code>`)
 - **i18n.** Collectors write English only. All on-screen text lives in `template.html`:
   `I18N` for UI strings, `DATA_ZH` / `DATA_ZH_RULES` for collector text. Whenever a collector
   emits new display text, add its Traditional Chinese translation there.
