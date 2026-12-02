@@ -148,7 +148,7 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
-## Unreleased
+## v1.13.0 (2026-12-02)
 
 ### Changed
 

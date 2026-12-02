@@ -90,7 +90,7 @@ When a change alters what the report shows (`template.html`, the model, the mock
 `.claude/skills/rebuild-example-report`.
 
 The mocks follow the documented API shapes, but real responses can differ. The code is tested on a
-real lab (VBR v13.1, vCenter 8.0.3, ESXi 7.0.3 and 8.0.3). When something fails on a real server, ask
+real lab (VBR v13.1 and v13.2, vCenter 8.0.3, ESXi 7.0.3 and 8.0.3). When something fails on a real server, ask
 for the console output or the relevant part of `vbr_raw.json`, with names masked.
 
 ## Open items
