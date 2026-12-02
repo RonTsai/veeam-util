@@ -16,14 +16,6 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
 - Record changes under "Unreleased" in the tool's CHANGELOG. Releases are tagged `<tool>-vX.Y.Z`
   (for example `vbr-topology-v1.0.0`) and marked pre-release; only the maintainer publishes them.
 
-## Layout
-
-- `vbr-topology/`: VBR architecture scanner (see its README and CHANGELOG)
-  - `Get-VBRTopology.ps1`: PowerShell collector (Veeam module, optional PowerCLI)
-  - `vbr_topology.py`: Python collector (VBR REST API, optional vCenter REST)
-  - `template.html`: shared report template; both collectors embed their model into it
-  - `test/`: offline mocks; `sample_raw.json`: demo data for `--from-raw`
-
 ## vbr-topology design rules
 
 - **Read-only.** Only `Get-*` / `Find-*` cmdlets, and only REST reads (plus login / logout, and the
@@ -93,26 +85,9 @@ Check the report in both languages (`topology.html?lang=en` / `?lang=zh`) with P
 
 ### Example report and README images
 
-`vbr-topology/docs/example.html` and `vbr-topology/docs/images/*.png` are built from the mocks. When a
-change alters what the report shows (`template.html`, the model, the mocks), rebuild them in the same
-change, so the README matches the code:
-
-```powershell
-cd vbr-topology
-. ./test/Mock-VeeamCmdlets.ps1; . ./test/Mock-PowerCLI.ps1
-$c = New-Object PSCredential("ro@vsphere.local", (ConvertTo-SecureString "x" -AsPlainText -Force))
-./Get-VBRTopology.ps1 -Server vbr01.corp.local -OutDir ./test/out_ps -NoTimestamp -UsePowerCLI -VCenterCredential $c -Language en
-Copy-Item ./test/out_ps/topology.html ./docs/example.html
-```
-
-- `report-en.png`: the diagram SVG only, at 2x (as the report's Download PNG).
-- `report-jobs-en.png`: the Jobs heading, hint, table (with `VMware-Prod-Daily` expanded) and notes, at 2x.
-
-To take them, copy the report to a scratch folder, append a script that keeps only that part of the
-page (and clicks the job), then use headless Chrome:
-`--headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=<W>,<H> --screenshot=...`
-(get W and H from `--dump-dom` with the script writing them into `<title>`). Look at both images, and
-grep `example.html` for real names, IPs and local paths before committing.
+When a change alters what the report shows (`template.html`, the model, the mocks), rebuild
+`vbr-topology/docs/example.html` and `docs/images/*.png` in the same change: see the skill
+`.claude/skills/rebuild-example-report`.
 
 The mocks follow the documented API shapes, but real responses can differ. The code is tested on a
 real lab (VBR v13.1, vCenter 8.0.3, ESXi 7.0.3 and 8.0.3). When something fails on a real server, ask
