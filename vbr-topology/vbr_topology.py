@@ -62,8 +62,8 @@ def tool_commit():
 
 
 # Tried newest to oldest; the first one the server accepts wins.
-# v13 -> 1.3-revX, v12.3 -> 1.2-revX, v12.1/12.2 -> 1.1-rev1/rev2, v12.0 -> 1.1-rev0
-API_VERSIONS = ["1.3-rev2", "1.3-rev1", "1.3-rev0", "1.2-rev1", "1.2-rev0",
+# v13.2 -> 1.3-rev3, v13.0/13.1 -> 1.3-rev0..rev2, v12.3 -> 1.2-revX, v12.1/12.2 -> 1.1-rev1/rev2, v12.0 -> 1.1-rev0
+API_VERSIONS = ["1.3-rev3", "1.3-rev2", "1.3-rev1", "1.3-rev0", "1.2-rev1", "1.2-rev0",
                 "1.1-rev2", "1.1-rev1", "1.1-rev0", "1.0-rev2", "1.0-rev1"]
 
 # Endpoints to collect: key -> (path, paginated)
@@ -87,7 +87,19 @@ ENDPOINTS = {
     "jobStates":            ("/api/v1/jobs/states", True),
     # Backed-up objects (VM names of plug-in platform jobs, which /jobs does not return)
     "backupObjects":        ("/api/v1/backupObjects", True),
+    # Application Backup Repositories (REST 1.3-rev3, VBR 13.2)
+    "applicationBackupRepositories": ("/api/v1/backupInfrastructure/applicationBackupRepositories", True),
 }
+# Endpoints older API versions do not have: not requested there (a 404 would only add a warning)
+ENDPOINT_MIN_VERSION = {"applicationBackupRepositories": "1.3-rev3"}
+
+
+def api_at_least(version, minimum):
+    """Whether an x-api-version ("1.3-rev2") is the given one or newer."""
+    def key(v):
+        m = re.match(r"^(\d+)\.(\d+)-rev(\d+)$", v or "")
+        return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+    return key(version) >= key(minimum)
 
 EM_REST_PORT = int(os.environ.get("EM_REST_PORT", "9398"))  # override for testing only
 EM_NONE_VISIBLE = "None visible to this account (check its Enterprise Manager role)"
@@ -229,12 +241,51 @@ def get_one_by_one(client, path, limit=1000):
     return items, bad[:-misses] if misses else bad
 
 
+def classify_unreadable_jobs(client, raw, code, detail, bad):
+    """
+    After /jobs was read one at a time: which jobs of /jobs/states are missing, and why. A job REST does not
+    describe in /jobs (HTTP 400 "Specify job of supported platform type": plug-in platform and plug-in-managed
+    jobs; HTTP 500 for a job whose type /jobs/states gives as Unknown, such as Hyper-V replication on REST
+    1.3-rev3) was never in /jobs: it is listed from /jobs/states and does not count as unreadable. Others (a
+    failover cluster agent job on some servers) do: raw["jobsUnreadable"] names them.
+    """
+    states = raw.get("jobStates")
+    if not isinstance(states, list):
+        # No /jobs/states to tell them apart: every failure counts (older raw files say "positions" too)
+        raw["_errors"]["jobs"] = f"HTTP {code} for the list; read one at a time, {len(bad)} failed" + (
+            f" (positions {', '.join(map(str, bad))}): {detail}" if bad else f": {detail}")
+        return
+    have = {j.get("id") for j in raw.get("jobs") or []}
+    unreadable, messages = [], []
+    for st in states:
+        if not st.get("id") or st["id"] in have:
+            continue
+        try:
+            raw.setdefault("jobs", []).append(client._request("GET", f"/api/v1/jobs/{st['id']}"))
+            continue
+        except urllib.error.HTTPError as e:
+            msg = _http_detail(e)
+            if e.code == 400 or (e.code >= 500 and _lc(st.get("type")) == "unknown"):
+                continue
+            messages.append(msg)
+        except Exception as e:  # noqa: BLE001
+            messages.append(str(e))
+        unreadable.append(st.get("name") or st["id"])
+    if unreadable:
+        raw["jobsUnreadable"] = unreadable
+        raw["_errors"]["jobs"] = (f"HTTP {code} for the list; read one at a time, {len(unreadable)} could not be read"
+                                  f" ({', '.join(unreadable)}): {messages[-1] or detail}")
+
+
 def collect(client):
     _LAP[0] = time.monotonic()   # login time is not counted in the first endpoint
     raw = {"_meta": {"base": client.base, "apiVersion": client.api_version,
                      "collectedAt": dt.datetime.now().isoformat(timespec="seconds")},
            "_errors": {}}
+    jobs_failed = None   # (HTTP code, detail, positions) when /jobs had to be read one at a time
     for key, (path, paged) in ENDPOINTS.items():
+        if key in ENDPOINT_MIN_VERSION and not api_at_least(client.api_version, ENDPOINT_MIN_VERSION[key]):
+            continue
         try:
             raw[key] = client.get_all(path, paged)
             n = len(raw[key]) if isinstance(raw[key], list) else 1
@@ -244,8 +295,7 @@ def collect(client):
             if key == "jobs" and e.code >= 500:
                 # One job the server cannot serialize fails the whole list: read them one at a time
                 raw[key], bad = get_one_by_one(client, path)
-                raw["_errors"]["jobs"] = f"HTTP {e.code} for the list; read one at a time, {len(bad)} failed" + (
-                    f" (positions {', '.join(map(str, bad))}): {detail}" if bad else f": {detail}")
+                jobs_failed = (e.code, detail, bad)
                 print(f"  [OK]   {lap()} {key:<22} {len(raw[key])} (list failed with HTTP {e.code}; read one at a time,"
                       f" {len(bad)} could not be read)")
                 continue
@@ -254,6 +304,8 @@ def collect(client):
         except Exception as e:  # noqa: BLE001 - one failing endpoint must not stop the scan
             raw["_errors"][key] = str(e)
             print(f"  [skip] {lap()} {key:<22} {e}")
+    if jobs_failed:
+        classify_unreadable_jobs(client, raw, *jobs_failed)
     # Job details (the list response does not always include storage/proxy settings)
     details = {}
     for job in raw.get("jobs") or []:
@@ -298,8 +350,10 @@ def collect_backup_files(client, raw):
     print(f"  [OK]   {lap()} {'backupFiles':<22} {sum(len(f) for f in files.values())} in {len(files)} backups")
     # Restore point times: the console shows an object's newest restore point, not its newest file
     try:
-        raw["restorePointTimes"] = {p["id"]: p.get("creationTime") for p in client.get_all("/api/v1/restorePoints")
-                                    if p.get("id")}
+        points = [p for p in client.get_all("/api/v1/restorePoints") if p.get("id")]
+        raw["restorePointTimes"] = {p["id"]: p.get("creationTime") for p in points}
+        # REST 1.3-rev3: corrupted restore points, which the console does not count
+        raw["corruptedPoints"] = [p["id"] for p in points if p.get("isCorrupted")]
         print(f"  [OK]   {lap()} {'restorePoints':<22} {len(raw['restorePointTimes'])}")
     except Exception as e:  # noqa: BLE001
         raw["_errors"]["restorePoints"] = str(e)
@@ -399,6 +453,8 @@ def backup_stats(raw):
     if "backupFiles" not in raw:
         return {}
     point_times = raw.get("restorePointTimes") or {}
+    # As the console: corrupted restore points (REST 1.3-rev3) are not counted, but still give the newest time
+    corrupted = set(raw.get("corruptedPoints") or [])
     object_list = [o for o in raw.get("backupObjects") or [] if o.get("id")]
     objects = {o["id"]: o for o in object_list}
     # The console's count of an object is /backupObjects' restorePointsCount. Its backupId names a child
@@ -419,7 +475,7 @@ def backup_stats(raw):
             for oid in f.get("objectIds") or [None]:
                 o = objs.setdefault(oid or "", {"name": (objects.get(oid) or {}).get("name") or oid or "",
                                                 "points": set(), "count": None, "last": None, "files": {}})
-                o["points"].update(f.get("restorePointIds") or [])
+                o["points"].update(p for p in f.get("restorePointIds") or [] if p not in corrupted)
                 # The newest restore point (the file's time when /restorePoints was not read)
                 for t in [point_times.get(p) for p in f.get("restorePointIds") or []] or [None]:
                     t = t or f.get("creationTime")
@@ -928,13 +984,23 @@ JOB_TYPES = {"vspherebackup": "VMware Backup", "hypervbackup": "Hyper-V Backup",
              "objectstoragebackup": "Object Storage Backup", "filebackupcopy": "Backup Copy",
              "entraidtenantbackup": "Entra ID Tenant Backup", "entraidauditlogbackup": "Entra ID Log Backup",
              "surebackupcontentscan": "SureBackup", "surebackup": "SureBackup", "backupcopy": "Backup Copy",
-             "proxmoxbackupjob": "Proxmox VE Backup", "nutanixahvbackupjob": "Nutanix AHV Backup"}
+             "proxmoxbackupjob": "Proxmox VE Backup", "nutanixahvbackupjob": "Nutanix AHV Backup",
+             "hpevmebackupjob": "HPE Morpheus VME Backup"}
+# Application plug-in jobs (REST 1.3-rev3, /jobs/states only), as the PowerShell collector and the console name them:
+# the policies VBR manages and the jobs the plug-in manages
+APP_PLUGIN_JOB_TYPES = {"mssqlbackuppolicy": "Microsoft SQL Backup", "oraclermanbackuppolicy": "Oracle RMAN Backup",
+                        "saphanabackuppolicy": "SAP HANA Backup", "mongodbbackuppolicy": "MongoDB Backup",
+                        "postgresqlbackuppolicy": "PostgreSQL Backup", "db2backuppolicy": "Db2 Backup",
+                        "mssqlpluginbackup": "Microsoft SQL Server Backup", "saphanabackintbackup": "SAP Backup",
+                        "oraclermanbackup": "Oracle RMAN Backup", "saponoraclebackup": "SAP on Oracle Backup",
+                        "db2pluginbackup": "Db2 Backup"}
 # What the console's type leaves out, shown under it
 JOB_TYPE_DETAILS = {"filebackupcopy": "File share", "surebackupcontentscan": "Content scan"}
 # Plug-in platform servers in REST 1.3-rev2+ (HPE Morpheus VME is not in the REST API)
 PLUGIN_SERVER_TYPES = {"ProxmoxNode": "Proxmox VE", "ProxmoxCluster": "Proxmox VE",
                        "NutanixCluster": "Nutanix AHV", "PrismCentral": "Nutanix AHV"}
-PLUGIN_JOB_TYPES = {"proxmoxbackupjob": "Proxmox VE", "nutanixahvbackupjob": "Nutanix AHV"}
+PLUGIN_JOB_TYPES = {"proxmoxbackupjob": "Proxmox VE", "nutanixahvbackupjob": "Nutanix AHV",
+                    "hpevmebackupjob": "HPE Morpheus VME"}
 # Plug-in platform IDs (backups' platformId; the PowerShell collector uses the same IDs)
 PLUGIN_PLATFORM_IDS = {"799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2": "Nutanix AHV",
                        "01208ee8-47fe-4ea8-8727-5115874da1ad": "Proxmox VE",
@@ -946,7 +1012,12 @@ BACKUP_PLATFORMS = {"vmware": "VMware", "hyperv": "Hyper-V", "nutanix": "Nutanix
                     "clouddirector": "VMware Cloud Director", "vcd": "VMware Cloud Director",
                     "windowsphysical": "Windows", "endpoint": "Windows", "linuxphysical": "Linux",
                     "unixphysical": "Unix", "solarisphysical": "Unix", "macphysical": "Mac",
-                    "unstructureddata": "Unstructured data", "nas": "Unstructured data", "entraid": "Microsoft Entra ID"}
+                    "unstructureddata": "Unstructured data", "nas": "Unstructured data", "entraid": "Microsoft Entra ID",
+                    # REST 1.3-rev3 names
+                    "hpevme": "HPE Morpheus VME", "ibmaix": "Unix", "solarisintel": "Unix", "solarissparc": "Unix"}
+# Application plug-in platforms: CustomPlatform up to REST 1.3-rev2, their own names from 1.3-rev3
+APP_PLUGIN_PLATFORMS = {"customplatform", "microsoftsql", "saphana", "oraclerman", "mongodb", "postgresql", "db2",
+                        "saponoracle"}
 
 
 def backup_platform(platform, platform_id, job_type):
@@ -955,7 +1026,7 @@ def backup_platform(platform, platform_id, job_type):
     p = _lc(platform)
     if p in BACKUP_PLATFORMS:
         return BACKUP_PLATFORMS[p]
-    if p == "customplatform":
+    if p in APP_PLUGIN_PLATFORMS:
         return "Image-level" if "copy" in _lc(job_type) else "Plug-in"
     return platform or None
 # Application plug-in backups, "[<job>\]<server> <application> backup (<repository>)": the console's group and platform
@@ -991,6 +1062,8 @@ def job_type_label(j):
     t = j.get("type") or ""
     if _lc(t) in JOB_TYPES:
         return JOB_TYPES[_lc(t)]
+    if _lc(t) in APP_PLUGIN_JOB_TYPES:
+        return APP_PLUGIN_JOB_TYPES[_lc(t)]
     # WindowsAgentBackup (managed by the backup server): "Windows Agent Backup"; WindowsAgentBackupServerPolicy
     # (managed by the agent): "Windows Agent Policy", as the console names them
     m = re.match(r"^(windows|linux|mac|unix|solaris|aix)agentbackup(.*)$", _lc(t))
@@ -1469,8 +1542,14 @@ def build_model(raw, csv_rows=()):
                 warnings.append(f"Repository {r.get('name')} is {int(n['usage'] * 100)}% full "
                                 f"({fmt_gb(free or 0)} free of {fmt_gb(cap)})")
 
-    # Application Backup Repositories: REST has no endpoint for them, only the role on their managed server
-    for s in servers.values():
+    # Application Backup Repositories: their own endpoint from REST 1.3-rev3 (name, host); before, only the role
+    # on their managed server
+    for a in raw.get("applicationBackupRepositories") or []:
+        host = servers.get(a.get("hostId")) or {}
+        add_node(a.get("id"), "repo", a.get("name") or host.get("name"), "Application Backup Repository", badges=["M"],
+                 details={"Type": "ApplicationBackupRepository", "Host": host.get("name"), "Description": a.get("description")})
+        used_hosts.add(a.get("hostId"))
+    for s in [] if isinstance(raw.get("applicationBackupRepositories"), list) else servers.values():
         comps = find_all(s.get("optionalComponents") or {}, "optionalComponent")
         if "ApplicationBackupRepository" in comps:
             add_node(f"abr:{s['id']}", "repo", s.get("name"), "Application Backup Repository", badges=["M"],
@@ -1551,6 +1630,11 @@ def build_model(raw, csv_rows=()):
                  for x in raw.get("jobStates") or [] if x.get("id")}
     job_state.update({jid: v for jid, v in (raw.get("lastSessions") or {}).items() if jid not in job_state})
 
+    def state_disabled(jid):
+        # /jobs/states status: Disabled, or another state (enabled); None when the job is not there
+        st = (job_state.get(jid) or {}).get("status")
+        return None if not st else st == "Disabled"
+
     def last_run(jid, job_type=""):
         # As in the console: no result without a run time, and N/A for policies the agent manages itself
         st = job_state.get(jid) or {}
@@ -1566,6 +1650,8 @@ def build_model(raw, csv_rows=()):
     for j in jobs:
         jt = j.get("type", "")
         jtl = _lc(jt)
+        if jtl in APP_PLUGIN_JOB_TYPES:
+            continue   # application plug-in jobs: listed with /jobs/states below
         name = j.get("name")
         storage = j.get("storage") or {}
         repo = repo_of_job.get(j.get("id"))
@@ -1751,16 +1837,68 @@ def build_model(raw, csv_rows=()):
                  "unavailable": dict({"location": "pluginObjectLocation"},
                                      **({} if size_str(sizes.get(n)) else {"size": "restObjectSize"}))}
                 for n, t in newest.items() if not last or not t or last - t <= dt.timedelta(days=1)]
-        job_rows.append({"name": pj["name"], "type": pj["type"], "disabled": None,
+        # REST 1.3-rev3 lists them in /jobs/states, which gives their state
+        disabled = state_disabled(jid)
+        job_rows.append({"name": pj["name"], "type": pj["type"], "disabled": disabled,
                          "repository": (nodes.get(pj["repo"]) or {}).get("name"),
                          "sources": [], "proxies": "—", "objects": sorted(objs, key=lambda x: x["name"]),
                          # Cells the REST API cannot fill: "n/a" with a footnote (texts: note_<code> in template.html I18N)
-                         "unavailable": {"disabled": "pluginSettings", "sources": "pluginSettings", "retention": "pluginSettings",
-                                         "encrypted": "pluginSettings"},
+                         "unavailable": dict({"sources": "pluginSettings", "retention": "pluginSettings",
+                                              "encrypted": "pluginSettings"},
+                                             **({} if disabled is not None else {"disabled": "pluginSettings"})),
                          **last_run(jid)})
         for h in [n["id"] for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == pj["platform"]]:
             if pj["repo"] in nodes:
                 add_link(h, pj["repo"], pj["name"], "inferred")
+
+    # Jobs that /jobs/states lists but /jobs does not describe (REST 1.3-rev3): application plug-in jobs (the
+    # policies VBR manages and the jobs the plug-in manages), plug-in platform jobs without backups, Hyper-V
+    # replication (type Unknown), and jobs /jobs fails on. Name, type, state, last run and repository come from
+    # /jobs/states; the other settings show "n/a" (note restStateOnly)
+    listed = {j.get("id") for j in jobs if _lc(j.get("type")) not in APP_PLUGIN_JOB_TYPES} | set(plugin_jobs)
+    details_by_id = {j.get("id"): j for j in jobs}
+    for st in raw.get("jobStates") or []:
+        jid = st.get("id")
+        if not jid or jid in listed:
+            continue
+        stl = _lc(st.get("type"))
+        det = details_by_id.get(jid) or {}
+        name = st.get("name") or det.get("name")
+        repo = st.get("repositoryId") if st.get("repositoryId") in nodes else repo_of_job.get(jid)
+        if repo not in nodes:
+            # A policy's backups are its per-server child jobs, named "<policy>\<server> ..."
+            repo = next((b.get("repositoryId") for b in raw.get("backups") or []
+                         if (b.get("name") or "").startswith(f"{name}\\") and b.get("repositoryId") in nodes), None)
+        row = {"name": name, "type": job_type_label(st) if stl not in ("", "unknown") else None,
+               "disabled": state_disabled(jid) if state_disabled(jid) is not None else det.get("isDisabled"),
+               "repository": (nodes.get(repo) or {}).get("name"), "sources": [], "proxies": "—", "objects": [],
+               "retention": job_retention(det), "encrypted": job_encrypted(det), **last_run(jid, job_type_label(st))}
+        label = name + (" (disabled)" if row["disabled"] else "")
+        if stl in APP_PLUGIN_JOB_TYPES:
+            # As the PowerShell collector: one "Veeam Plug-ins" card for the database servers. Objects: the server
+            # of a job the plug-in manages ("<server> <application> backup (<repository>)"), else the servers of
+            # the policy's child jobs
+            app = row["type"][:-len(" Backup")] if row["type"].endswith(" Backup") else row["type"]
+            m = re.match(r"^(\S+) .+ backup \(", name or "")
+            app_servers = [m.group(1)] if m and "\\" not in name else sorted({
+                mm.group(1) for b in raw.get("backups") or []
+                for mm in [re.match(r"^" + re.escape(f"{name}\\") + r"(\S+) ", b.get("name") or "")] if mm})
+            row["sources"] = ["Veeam Plug-ins"]
+            row["objects"] = [{"name": x, "type": app, "location": "", "size": "", "excluded": False} for x in app_servers]
+            pl = add_node("plugins", "agent", "Veeam Plug-ins", "Application servers", badges=["A"])
+            add_link(pl["id"], repo, label)
+        elif stl in PLUGIN_JOB_TYPES:
+            for h in [n["id"] for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == PLUGIN_JOB_TYPES[stl]]:
+                add_link(h, repo, label, "inferred")
+        una = {f: "restStateOnly" for f in ("retention", "encrypted") if row[f] is None}
+        if stl not in APP_PLUGIN_JOB_TYPES:
+            una["sources"] = "restStateOnly"
+        if row["type"] is None:
+            una["type"] = "restStateOnly"
+        if row["disabled"] is None:
+            una["disabled"] = "restStateOnly"
+        row["unavailable"] = una
+        job_rows.append(row)
 
     # Configuration backup: listed, and its target shown on the backup server (the diagram has no links
     # from the backup server). The REST API does not return the job name; VBR names it "Backup Configuration Job"
@@ -1935,7 +2073,7 @@ def build_model(raw, csv_rows=()):
            "toolVersion": TOOL_VERSION, "toolCommit": TOOL_COMMIT}
     # Some or all jobs could not be read: the report cannot tell which proxies and repositories no job uses
     jobs_err = (raw.get("_errors") or {}).get("jobs")
-    if jobs_err and (not jobs or "positions" in jobs_err):
+    if jobs_err and (not jobs or raw.get("jobsUnreadable") or "positions" in jobs_err):
         vbr["jobsUnavailable"] = True
     # REST backups have no imported flag: the report cannot show the console's Disk (Imported)
     vbr["backupsUnavailable"] = {"imported": "restImported"}

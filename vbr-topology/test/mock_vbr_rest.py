@@ -6,6 +6,10 @@ Minimal HTTPS mock of the VBR REST API (and the EM REST API) for offline tests.
 Env: MOCK_IP_PROXY=1 registers one proxy by IP; MOCK_VC_OLD=1 makes vCenter serve only /rest;
 MOCK_JOBS_500=1 makes /jobs fail with HTTP 500 for any page that holds the third job (as VBR does for a job it
 cannot serialize).
+MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in platform names, application plug-in /
+HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
+for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points and the
+Application Backup Repository endpoint.
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -25,6 +29,37 @@ RAW = json.load(open(os.path.join(HERE, "..", "sample_raw.json"), encoding="utf-
 if os.environ.get("MOCK_IP_PROXY"):
     RAW["proxies"][0]["name"] = "10.0.0.11"
     next(m for m in RAW["managedServers"] if m["id"] == "ms-px1")["name"] = "10.0.0.11"
+# REST 1.3-rev3: what /jobs fails on (job id -> HTTP code, message); these jobs are listed in /jobs at their position
+JOBS_FAIL = {}
+API_VERSION = "1.2-rev1"
+if os.environ.get("MOCK_REV3"):
+    API_VERSION = "1.3-rev3"
+    for b in RAW["backups"]:
+        if b.get("platformName") == "CustomPlatform":
+            b.update(platformName="MicrosoftSql", jobType="MSSQLPluginBackup")
+    for p in RAW["restorePoints"]:
+        p["isCorrupted"] = False
+    # A corrupted point of web01, which is in two backups (so counted from the files): AHV-Daily shows 2, not 3
+    RAW["restorePoints"].append({"id": "b-ahv-o0-p0", "isCorrupted": True})
+    RAW["applicationBackupRepositories"] = [{"id": "abr-1", "name": "Application Backup Repository",
+                                             "description": "Created by Veeam Backup", "hostId": "ms-abr1"}]
+    RAW["jobStates"] += [
+        {"id": "app1", "name": "SQL-AG-Plugin", "type": "MsSqlBackupPolicy", "status": "Enabled", "repositoryId": "r-1",
+         "repositoryName": "Repo01-ReFS", "lastRun": "2026-10-27T21:00:00-07:00", "lastResult": "Success", "objectsCount": 1},
+        {"id": "plug1", "name": "sap01 SAP backint backup (Repo01-ReFS)", "type": "SapHanaBackintBackup", "status": "Enabled",
+         "repositoryId": "r-1", "lastRun": "2026-10-27T20:15:00-07:00", "lastResult": "Success"},
+        {"id": "j13", "name": "Proxmox-Daily", "type": "ProxmoxBackupJob", "status": "Disabled", "repositoryId": "r-1",
+         "lastRun": "2026-10-26T23:00:00-07:00", "lastResult": "Success"},
+        {"id": "j18", "name": "Morpheus-Daily", "type": "HpeVmeBackupJob", "status": "Enabled", "repositoryId": "r-1",
+         "lastRun": "2026-10-27T22:30:00-07:00", "lastResult": "Warning"},
+        {"id": "j19", "name": "HyperV - Replication", "type": "Unknown", "status": "Enabled",
+         "lastRun": "2026-10-27T23:30:00-07:00", "lastResult": "Success"}]
+    JOBS_FAIL = {"j13": (400, "Specify job of supported platform type."), "j18": (400, "Specify job of supported platform type."),
+                 "plug1": (400, "Specify job of supported platform type."),
+                 "j19": (500, "ServiceUnavailable Specified argument was out of the range of valid values. (Parameter 'Type 0 doesn't exist')")}
+    jobs = RAW["jobs"]
+    RAW["jobs"] = jobs[:3] + [{"id": "j19"}, {"id": "j13"}] + jobs[3:] + [
+        {"id": "app1", "name": "SQL-AG-Plugin", "type": "MsSqlBackupPolicy", "isDisabled": False}, {"id": "j18"}, {"id": "plug1"}]
 PATHS = {
     "/api/v1/serverInfo": "serverInfo",
     "/api/v1/backupInfrastructure/managedServers": "managedServers",
@@ -41,6 +76,7 @@ PATHS = {
     "/api/v1/backupObjects": "backupObjects",
     "/api/v1/restorePoints": "restorePoints",
     "/api/v1/jobs/states": "jobStates",
+    "/api/v1/backupInfrastructure/applicationBackupRepositories": "applicationBackupRepositories",
 }
 # vCenter inventory: host -> VMs
 # "VBR01.WIN.Demo" comes first and its first label is "vbr01": the backup server must still match
@@ -71,7 +107,7 @@ class VbrHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/oauth2/token":
             self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            return self.send_json({"access_token": "t"}) if self.headers.get("x-api-version") == "1.2-rev1" else self.send_json({}, 400)
+            return self.send_json({"access_token": "t"}) if self.headers.get("x-api-version") == API_VERSION else self.send_json({}, 400)
         if self.path == "/api/oauth2/logout":
             return self.send_json({})
         if self.path == "/api/v1/inventory/vcsa01.corp.local" and not os.environ.get("MOCK_NO_BROWSER"):
@@ -99,7 +135,20 @@ class VbrHandler(BaseHTTPRequestHandler):
             skip, limit = int(q.get("skip", ["0"])[0]), int(q.get("limit", ["500"])[0])
             if skip <= 2 < skip + limit:
                 return self.send_json({"errorCode": "UnknownError", "message": "Object reference not set to an instance of an object."}, 500)
-        if u.path in PATHS:
+        if u.path == "/api/v1/jobs" and JOBS_FAIL:
+            skip, limit = int(q.get("skip", ["0"])[0]), int(q.get("limit", ["500"])[0])
+            fails = [JOBS_FAIL[j["id"]] for j in RAW["jobs"][skip:skip + limit] if j["id"] in JOBS_FAIL]
+            if fails:
+                code, msg = max(fails)
+                return self.send_json({"errorCode": "Error", "message": msg}, code)
+        m = re.match(r"^/api/v1/jobs/([^/]+)$", u.path)
+        if m and JOBS_FAIL and m.group(1) != "states":
+            if m.group(1) in JOBS_FAIL:
+                code, msg = JOBS_FAIL[m.group(1)]
+                return self.send_json({"errorCode": "Error", "message": msg}, code)
+            job = next((j for j in RAW["jobs"] if j["id"] == m.group(1)), None)
+            return self.send_json(job) if job else self.send_json({}, 404)
+        if u.path in PATHS and PATHS[u.path] in RAW:
             v = RAW[PATHS[u.path]]
             return self.page(v, q) if isinstance(v, list) else self.send_json(v)
         if u.path == "/api/v1/sessions":

@@ -80,7 +80,8 @@ EM_REST_PORT=19398 VBR_PASSWORD=x VCENTER_PASSWORD=x python3 vbr_topology.py --h
   --user admin --insecure --em localhost --vcenter-user ro@vsphere.local --vcenter localhost:19443 --out /tmp/out
 ```
 
-Mock env switches: `MOCK_IP_PROXY`, `MOCK_VC_OLD`, `MOCK_EMPTY_PARENT`, `MOCK_NO_LEGACY`, `MOCK_NO_BROWSER`.
+Mock env switches: `MOCK_IP_PROXY`, `MOCK_VC_OLD`, `MOCK_EMPTY_PARENT`, `MOCK_NO_LEGACY`, `MOCK_NO_BROWSER`,
+`MOCK_JOBS_500`, `MOCK_REV3` (REST 1.3-rev3, as on VBR v13.2).
 Check the report in both languages (`topology.html?lang=en` / `?lang=zh`) with Playwright.
 
 ### Example report and README images

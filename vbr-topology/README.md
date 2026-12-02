@@ -52,10 +52,10 @@ There are two collectors that produce the same diagram from one shared `template
 | Needs | Windows PowerShell 5.1 or PowerShell 7 | Python 3.8+, standard library only |
 | Enterprise Manager | Auto-detected | `--em <host>` (or auto, when EM is installed on the VBR host) |
 | vSphere versions | vCenter and ESXi | vCenter only (with `--vcenter-user`) |
-| Plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) | Hosts and jobs | Proxmox VE and Nutanix AHV jobs only (name and repository, from `/backups`) |
-| Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) | Jobs, last run, and their backups, grouped by application as in the console | Only what `/backups` gives (no jobs), grouped as in the console |
+| Plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) | Hosts and jobs | Jobs only (name and repository, from `/backups`; with REST 1.3-rev3 also their state) |
+| Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) | Jobs, last run, and their backups, grouped by application as in the console | With REST 1.3-rev3 (VBR v13.2): jobs, state, last run and repository from `/jobs/states`; before, only their backups. Backups grouped as in the console |
 | Job protected objects | All job types, with full inventory paths | All but plug-in jobs; location is the host name |
-| Extras | Tape servers, tape libraries and tape jobs, SureBackup virtual labs, Cloud Connect service providers, Hyper-V replica jobs | — |
+| Extras | Tape servers, tape libraries and tape jobs, SureBackup virtual labs, Cloud Connect service providers, Hyper-V replica jobs | Hyper-V replica jobs with REST 1.3-rev3 (name, state, last run only) |
 
 ## Files
 
@@ -355,7 +355,8 @@ Without PowerCLI, the script falls back to the Veeam inventory automatically.
   since the plug-in proxies cannot be read. When the job's source is not a registered host (for example a
   Proxmox cluster name), every host of that platform gets an inferred (dashed) link.
 - **Agent job**: protection group → repository
-- **Application plug-in job** (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint; PowerShell only):
+- **Application plug-in job** (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint; Python with REST
+  1.3-rev3 only):
   a "Veeam Plug-ins" card → repository, since the database servers are not in the diagram
 - **File share job**: general-purpose proxies → repository, and repository → archive repository when the job
   keeps an archive (blue dashed line). A file backup copy: source job's repository → target repository
@@ -414,7 +415,7 @@ highlighted in the diagram until you click the job again, even while you hover o
 | VMware, Hyper-V, Cloud Director, replica | `Get-VBRJobObject`, `Include` / `Exclude` entries (type from `TypeDisplayName`, full inventory path) | `virtualMachines.includes` / `excludes.vms` (location is the host name) |
 | Plug-in (Proxmox VE, Nutanix AHV, HPE Morpheus VME) | `Get-VBRJobObject` (no location) | — (only the job, from `/backups`) |
 | Agent | `BackupObject`: protection groups | `computers`: protection groups |
-| Application plug-in | `Get-VBRApplicationBackupJob` (`BackupObject`) and `Get-VBRPluginJob` (the server in the job name) | — |
+| Application plug-in | `Get-VBRApplicationBackupJob` (`BackupObject`) and `Get-VBRPluginJob` (the server in the job name) | REST 1.3-rev3: the server in the job name, or the servers in the names of the policy's backups |
 | File share, object storage | `BackupObject`: shares and buckets, then their include / exclude File masks (and tag masks for buckets) | `objects`: the same |
 | Backup copy | Source jobs and repositories | `sourceObjects` |
 | SureBackup | Linked jobs, application group (with its VMs) and virtual lab | `linkedJobs` |

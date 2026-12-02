@@ -2,12 +2,12 @@
 
 ## Known limitations
 
-Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
+Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, REST API 1.3-rev3).
 
 **Testing**
 
-- Tested on VBR v13.1 in two labs (vCenter 8.0.3, ESXi 7.0.3 and 8.0.3, one Hyper-V cluster) and against
-  the offline mocks. Results were compared with the VBR console.
+- Tested on VBR v13.1 in two labs (vCenter 8.0.3, ESXi 7.0.3 and 8.0.3, one Hyper-V cluster), on VBR v13.2,
+  and against the offline mocks. Results were compared with the VBR console.
 - The PowerShell collector was run in the PowerShell 7 that the VBR v13 console opens. It keeps to Windows
   PowerShell 5.1 syntax, but has not been run on 5.1 against a real server.
 - CDP policies, Cloud Director replication jobs and storage copy jobs were not in the labs; what
@@ -23,10 +23,13 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 
 - The proxies (workers) of plug-in platforms are not shown: PowerShell does not expose them
   (`GetChilds()` / `GetSubHosts()` return nothing), and REST lists `NutanixAHV` and `PVE` in `EProxyType`
-  but `/proxies` returns none of them.
+  but `/proxies` returns none of them (also with REST 1.3-rev3 on VBR v13.2).
 - Storage copy jobs (HPE StoreOnce Catalyst Copy, Dell Data Domain Managed File Replication) are not listed.
-- Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint) are listed by
-  PowerShell only. Python shows only their backups, as `/backups` gives them (no job, no restore point count).
+- Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint): Python lists them
+  only with REST 1.3-rev3 (VBR v13.2), from `/jobs/states`: name, type, state, last run, repository, and as objects
+  the servers named in their backups; no retention or encryption. It lists the policies VBR manages and the jobs the
+  plug-in manages, not a policy's per-server child jobs, which PowerShell lists too. With older REST versions
+  Python shows only their backups.
 - Transaction log backups show no restore point count in Python. PowerShell counts them as the console does (one per
   database and log backup); this was checked for SQL Server only, PostgreSQL and Oracle use the methods of the same
   name (`GetDbPostgreSqlOibs()` / `GetDbOracleOibs()`) untested.
@@ -104,35 +107,44 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
 **Python (REST API)**
 
 - Not in the REST API, so not in the report: tape servers, libraries and jobs; SureBackup virtual labs and
-  SureBackup jobs with a virtual lab (only content scans); Cloud Connect service providers; Hyper-V
-  replication, Unix (Solaris, AIX) agent and Cloud Director replication jobs; CDP proxies and policies;
-  the backups inside an Application Backup Repository and Unix agent backups (Backups table).
+  SureBackup jobs with a virtual lab (only content scans); Cloud Connect service providers; Cloud Director
+  replication jobs; CDP proxies and policies; the backups inside an Application Backup Repository and Unix agent
+  backups (Backups table). Up to REST 1.3-rev2 also Hyper-V replication and Unix (Solaris, AIX) agent jobs.
+- REST 1.3-rev3 (VBR v13.2) lists Hyper-V replication jobs in `/jobs/states` only, with type `Unknown`, and `/jobs`
+  fails on them (HTTP 500 "Type 0 doesn't exist"): Python shows their name, state, last run and repository, with the
+  type and settings as "n/a". `/replicas` lists their replicas, which the report does not show yet.
 - No plug-in platform hosts and no ESXi versions (the vCenter REST API has none either).
-- Plug-in platform jobs (Nutanix AHV, Proxmox VE, HPE Morpheus VME) are not in `/jobs`. Python finds them
-  in `/backups` with their repository, VMs, restore points and last run, but without state, sources,
-  retention, encryption or data-flow links. Their objects are the VMs backed up within a day of the job's
+- Plug-in platform jobs (Nutanix AHV, Proxmox VE, HPE Morpheus VME) are not in `/jobs` (HTTP 400 "Specify job of
+  supported platform type" with REST 1.3-rev3). Python finds them in `/backups` with their repository, VMs, restore
+  points and last run, but without sources, retention, encryption or data-flow links; their state comes from
+  `/jobs/states` with REST 1.3-rev3 (Proxmox VE and HPE Morpheus VME there, not Nutanix AHV in the lab). Their objects are the VMs backed up within a day of the job's
   newest backup, so a VM that has failed in every run for more than a day is missing.
 - On VBR v13 the inventory does not return VMs per host: without `--vcenter-user`, components are usually
   not placed on ESXi hosts. A vCenter whose login is rejected shows no ESXi hosts (`managedServers` lists
   only the vCenter, even with `includeNestedHosts`).
 - Enterprise Manager is shown only when given with `--em` (or installed on the VBR host): the REST API does
   not expose the EM registration.
-- Application Backup Repositories have no endpoint, only their server's role. A backup copy from an ABR
-  names its virtual repository (`AbrVirtual`, another ID); with one ABR in the report Python links the copy
-  to it and takes its name from there. With several ABRs the copy has no source link, and each ABR shows by
-  its server name, without path or retention.
+- Application Backup Repositories: REST 1.3-rev3 gives their name and host
+  (`/backupInfrastructure/applicationBackupRepositories`), older versions only their server's role (shown by the
+  server's name). Neither gives a path or retention. A backup copy from an ABR names its virtual repository
+  (`AbrVirtual`, another ID); with one ABR in the report Python links the copy to it. With several ABRs the copy has
+  no source link. On the VBR v13.2 lab the ABR copy job returned no source at all.
 - Entra ID tenant backups show no restore point count (REST returns none).
-- A failover cluster agent job may not be readable: on one VBR v13.1, `/jobs` returned HTTP 500 for it ("not part
-  of 'Clusters' hierarchy"). Python then reads the jobs one at a time, leaves that one out with a warning and marks
-  no proxy or repository as not used.
+- A failover cluster agent job may not be readable: on one VBR (v13.1, and v13.2 with REST 1.3-rev2 and rev3),
+  `/jobs` returned HTTP 500 for it ("not part of 'Clusters' hierarchy"). Python then reads the jobs one at a time,
+  shows that one from `/jobs/states` (settings "n/a") with a warning, and marks no proxy or repository as not used.
 - MongoDB plug-in backups are not in `/backups`, so they are missing from the Backups table.
 - Application plug-in backups: no field holds the server's OS, so Oracle RMAN backups always show `RMAN Linux`.
 - Application plug-in backups show the newest backup file as their creation time; the console shows the last metadata
   update, which can be later (by a few minutes to hours for a backup that keeps running).
 - The objects of plug-in platform jobs show no location: `/api/v1/backupObjects` has no host.
 - Repositories without a host of their own (object storage, dedup appliances) show as "Unknown / physical".
-- VBR 13.2 adds REST endpoints (Red Hat OpenStack and Virtuozzo, storage copy jobs, Application Client
-  authentication) that this version does not use yet.
+- REST 1.3-rev3 (VBR 13.2) also adds Red Hat OpenStack, Virtuozzo and other platforms, storage copy jobs and
+  snapshots, and replica restore point counts and sizes, which this version does not use yet. It still has no
+  imported flag for backups, no `immutableUntil` for backup files (the field is documented but was not returned in the
+  lab), and no Enterprise Manager registration.
+- Corrupted restore points are left out of the counts with REST 1.3-rev3 (`isCorrupted`), as the console does.
+  Older versions cannot tell them apart and count them.
 
 **Differences between the collectors**
 
@@ -147,6 +159,27 @@ Current as of v1.12.6 (checked on VBR v13.1, REST API 1.3-rev2).
   for Hyper-V, `Computer` / `Linux Computer` for a computer added to an agent job on its own).
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
+
+## Unreleased
+
+### Added
+
+- Python: REST API 1.3-rev3 (VBR v13.2) is used when the server offers it (older versions as before). The Jobs table
+  then also lists the jobs that only `/jobs/states` gives: application plug-in jobs (policies VBR manages and jobs the
+  plug-in manages, under the "Veeam Plug-ins" card), HPE Morpheus VME jobs without backups, Hyper-V replication jobs
+  and jobs `/jobs` fails on; their missing settings show "n/a" with the note `restStateOnly`. Plug-in platform jobs
+  get their state (enabled / disabled) from there.
+- Python: Application Backup Repositories from their own REST 1.3-rev3 endpoint (name and host).
+- Python: corrupted restore points are not counted (REST 1.3-rev3 `isCorrupted`), as in PowerShell and the console.
+- `test/mock_vbr_rest.py`: `MOCK_REV3=1` serves REST 1.3-rev3 as seen on the VBR v13.2 lab.
+
+### Changed
+
+- Python: when `/jobs` is read one at a time, jobs REST does not describe there (HTTP 400 for plug-in jobs, HTTP 500
+  for jobs `/jobs/states` gives as `Unknown`) no longer count as unreadable, so the report still marks proxies and
+  repositories no job uses. The warning names the jobs that could not be read.
+- Python: application plug-in backups keep their grouping with REST 1.3-rev3, which names their platform
+  (`MicrosoftSql`, `SapHana`, `OracleRman`) instead of `CustomPlatform`.
 
 ## v1.13.0 (2026-12-02)
 
