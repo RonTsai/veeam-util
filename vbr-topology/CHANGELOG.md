@@ -176,7 +176,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 ### Added
 
-- Both collectors: exported backups (the console's Exported type) get their own heading after Orphaned. PowerShell
+- Both collectors: exported backups (the console's Disk (Exported) / Object Storage (Exported)) get their own heading,
+  and the headings follow the console's order: Orphaned, Imported, Exported (Imported came first). PowerShell
   marks them from `IsExported` (image-level backups); Python shows the heading as "n/a" with the note `restExported`,
   as REST has no exported flag. Model: `backups[].state = "exported"`, `vbr.backupsUnavailable.exported`.
 - Python: REST API 1.3-rev3 (VBR v13.2) is used when the server offers it (older versions as before). The Jobs table

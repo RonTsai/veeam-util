@@ -144,7 +144,7 @@ const I18N = {
     backupsTitle: "Backups", backupsHint: "As the VBR console's Backups view lists them, including storage snapshots and backups whose job no longer exists. Click a backup to see its VMs.",
     backupsImported: "Imported (backups that no job of this server made: the console's Disk (Imported))",
     backupsOrphaned: "Orphaned (application plug-in backups whose job no longer exists: the console's Disk (Orphaned))",
-    backupsExported: "Exported (backups exported from a job's restore points: the console's Exported type)",
+    backupsExported: "Exported (backups exported from a job's restore points: the console's Disk (Exported) / Object Storage (Exported))",
     thBackup: "Backup", thPlatform: "Platform", thCreated: "Created",
     enabled: "Enabled", disabled: "Disabled",
     kind_backup: "Backup server", kind_em: "Enterprise Manager", kind_vone: "Veeam ONE", kind_agent: "Veeam Agent",
@@ -192,7 +192,7 @@ const I18N = {
     backupsTitle: "Backups", backupsHint: "與 VBR 主控台的 Backups 畫面相同，包含儲存快照，以及 job 已不存在的備份。點一下備份可看各台 VM。",
     backupsImported: "Imported (不是這台 server 的 job 產生的備份，即主控台的 Disk (Imported))",
     backupsOrphaned: "Orphaned (job 已經不存在的 application plug-in 備份，即主控台的 Disk (Orphaned))",
-    backupsExported: "Exported (從 job 的 restore point 匯出的備份，即主控台的 Exported 類型)",
+    backupsExported: "Exported (從 job 的 restore point 匯出的備份，即主控台的 Disk (Exported) / Object Storage (Exported))",
     thBackup: "備份", thPlatform: "平台", thCreated: "建立時間",
     enabled: "Enabled", disabled: "Disabled",
     kind_server: "其他受管伺服器", kind_ext_host: "Plug-in 平台",
@@ -754,9 +754,9 @@ function tables() {
   document.querySelectorAll("#jobTable tr.job.has").forEach(tr => tr.onclick = () => toggleJob(tr));
   showSelJob();
   // Backups, as the VBR console's Backups view lists them; each expands to its VMs
-  // Imported, orphaned and exported backups come last, each under its own heading, as the console's Disk (Imported),
-  // Disk (Orphaned) and Exported backups
-  const bks = MODEL.backups || [], stateRank = st => ({ imported: 1, orphaned: 2, exported: 3 })[st] || 0;
+  // Orphaned, imported and exported backups come last, each under its own heading, in the order of the console's
+  // Disk (Orphaned), Disk (Imported) and Disk / Object Storage (Exported) nodes
+  const bks = MODEL.backups || [], stateRank = st => ({ orphaned: 1, imported: 2, exported: 3 })[st] || 0;
   const stateHead = { imported: "backupsImported", orphaned: "backupsOrphaned", exported: "backupsExported" };
   // A state the collector cannot tell apart (vbr.backupsUnavailable): its heading with "n/a" and a numbered note, in
   // its place among the others
