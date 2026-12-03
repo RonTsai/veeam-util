@@ -41,8 +41,10 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Backup copies from an Application Backup Repository report a size on disk of 0.
 - Without PowerCLI or `--vcenter-user`, components are matched to hosts by VM name only. Proxies
   registered by IP, and VMs whose name differs from their hostname, show as "Physical / unknown host".
-- As in the VBR console, a job shows no last result without a last run time, and N/A for agent policies
-  the agent manages itself.
+- As in the VBR console (the Windows client), a job shows no last result without a last run time, and N/A for
+  agent policies the agent manages itself. The web console of VBR v13 can differ: it shows a disabled job's last result
+  without its last run time (as `/jobs/states` gives it) and "—" for agent policies; the collectors show the time of
+  the job's last session.
 - VMware VM sizes can be 0.1 GB above the console's job wizard (25.1 GB against 25.0 GB for a VM with 25 GB
   of disks). Both collectors start from the used space of all the VM's files minus its swap file (PowerShell:
   `UsedSize`, Python: the REST `size`, which has one decimal); the wizard seems to count the disks alone or to
@@ -58,6 +60,9 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 **PowerShell**
 
+- The last backup of a plug-in platform object (Nutanix AHV, Proxmox VE, HPE Morpheus VME) is its newest backup file,
+  a few minutes after the console's time (the restore point's): `GetObjectOibsAll()` gives only the first restore
+  point of each VM.
 - Application plug-in backups: no property holds the server's OS. An Oracle RMAN backup shows `RMAN Windows` when its
   repository folder says so (`VeeamPluginUser_WinRman_...`, by analogy with the `LinRman` seen in the lab), else
   `RMAN Linux`. The other platforms are fixed: Microsoft SQL Server runs on Windows, SAP HANA on Linux.
@@ -145,6 +150,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   snapshots, and replica restore point counts and sizes, which this version does not use yet. It still has no
   imported flag for backups, no `immutableUntil` for backup files (the field is documented but was not returned in the
   lab), and no Enterprise Manager registration.
+- The last backup of an HPE Morpheus VME (plug-in platform) object can be hours off in an imported backup: REST
+  gives some restore points a time that differs from the console's by 9 hours (seen on one imported backup).
 - Corrupted restore points are left out of the counts with REST 1.3-rev3 (`isCorrupted`), as the console does.
   Older versions cannot tell them apart and count them. For a plug-in platform backup, REST and PowerShell can name
   a different point of a VM as the corrupted one (on the lab, the second and the first); the count is the same.
@@ -178,6 +185,9 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 ### Fixed
 
+- Python: the objects of backups without backup files (file shares, object storage, Entra ID) showed no last backup.
+  It is now their newest restore point (`/restorePoints`, matched by name; a file share's points are named
+  `<share> Id: <n>`).
 - Python: a disabled job showed no last run or result: `/jobs/states` leaves out its `lastRun`, so the time now comes
   from its last session (`sessionId`), else from the job's newest session (`/sessions?jobIdFilter=`), else from the
   newest session named `<job>\...`: an immediate backup copy keeps its sessions under a worker job id, named

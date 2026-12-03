@@ -9,9 +9,9 @@ cannot serialize).
 MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in platform names, application plug-in /
 HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
 for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
-Application Backup Repository endpoint, a disabled job whose state has no lastRun (only a sessionId, which
-/sessions/{id} rejects; it is found by name, next to a newer session of "VMware-Dev 2") and a Hyper-V VM in a
-cluster (the member host only in its urn).
+Application Backup Repository endpoint, a file share backup without backup files, a disabled job whose state has
+no lastRun (only a sessionId, which /sessions/{id} rejects; it is found by name, next to a newer session of
+"VMware-Dev 2") and a Hyper-V VM in a cluster (the member host only in its urn).
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -44,6 +44,14 @@ if os.environ.get("MOCK_REV3"):
         p["isCorrupted"] = False
     # A corrupted point of web01, which is in two backups (so counted from the files): AHV-Daily shows 2, not 3
     RAW["restorePoints"].append({"id": "b-ahv-o0-p0", "isCorrupted": True})
+    # A file share backup: no backup files; its newest restore point ("<share> Id: <n>") gives its last backup
+    RAW["backups"].append({"id": "b-nas", "name": "NAS-Shares", "jobId": "j7", "platformName": "UnstructuredData",
+                           "jobType": "FileBackup", "repositoryId": "r-1", "creationTime": "2026-09-01T19:00:00-07:00"})
+    RAW["backupObjects"].append({"id": "o-share", "name": "\\\\fs01\\projects", "backupId": "b-nas", "type": "Directory",
+                                 "platformName": "UnstructuredData", "restorePointsCount": 2})
+    RAW["restorePoints"] += [{"id": f"b-nas-p{i}", "backupId": "b-nas", "name": f"\\\\fs01\\projects Id: {i}",
+                              "creationTime": t, "isCorrupted": False}
+                             for i, t in ((1, "2026-10-26T19:00:00-07:00"), (2, "2026-10-27T19:00:00-07:00"))]
     RAW["applicationBackupRepositories"] = [{"id": "abr-1", "name": "Application Backup Repository",
                                              "description": "Created by Veeam Backup", "hostId": "ms-abr1"}]
     RAW["jobStates"] += [

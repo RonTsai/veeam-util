@@ -354,6 +354,17 @@ def collect_backup_files(client, raw):
         raw["restorePointTimes"] = {p["id"]: p.get("creationTime") for p in points}
         # REST 1.3-rev3: corrupted restore points, which the console does not count
         raw["corruptedPoints"] = [p["id"] for p in points if p.get("isCorrupted")]
+        # Backups without files (file shares, object storage): their objects' newest restore point, by name
+        # (a file share's points are named "<share> Id: 79")
+        newest = {}
+        for p in points:
+            bid, t = p.get("backupId"), p.get("creationTime")
+            if bid and t and not files.get(bid):
+                by_name = newest.setdefault(bid, {})
+                name = re.sub(r" Id: \d+$", "", p.get("name") or "")
+                if t > by_name.get(name, ""):
+                    by_name[name] = t
+        raw["newestPointsWithoutFiles"] = newest
         print(f"  [OK]   {lap()} {'restorePoints':<22} {len(raw['restorePointTimes'])}")
     except Exception as e:  # noqa: BLE001
         raw["_errors"]["restorePoints"] = str(e)
@@ -478,7 +489,8 @@ def backup_stats(raw):
     {"name", "points": restore point ids, "count": restore points when no files say, "last": newest file
     time, "files": {file id: size}}}. One VM can be several objects (for example after it was registered
     again); each is its own row, as in the console. Objects come from the backup files; objects without
-    files (file shares, object storage, Entra ID) take their restore point count from /backupObjects.
+    files (file shares, object storage, Entra ID) take their restore point count from /backupObjects and their
+    newest time from /restorePoints.
     """
     if "backupFiles" not in raw:
         return {}
@@ -516,10 +528,14 @@ def backup_stats(raw):
             e = objects.get(oid) or {}
             if entries.get(oid) == 1 and len(in_backups.get(oid, ())) == 1 and e.get("restorePointsCount") is not None:
                 o["count"] = e["restorePointsCount"]
-        for e in object_list:
-            if e.get("backupId") == b.get("id") and e["id"] not in objs and e.get("restorePointsCount") is not None:
-                objs[e["id"]] = {"name": e.get("name") or e["id"], "points": set(), "count": e["restorePointsCount"],
-                                 "last": None, "files": {}}
+        # Their newest restore point by object name; a backup with one object and points of one name: that time
+        newest = (raw.get("newestPointsWithoutFiles") or {}).get(b.get("id")) or {}
+        own = [e for e in object_list if e.get("backupId") == b.get("id") and e["id"] not in objs
+               and e.get("restorePointsCount") is not None]
+        for e in own:
+            last = newest.get(e.get("name") or "") or (next(iter(newest.values())) if len(own) == 1 and len(newest) == 1 else None)
+            objs[e["id"]] = {"name": e.get("name") or e["id"], "points": set(), "count": e["restorePointsCount"],
+                             "last": last, "files": {}}
     return per_backup
 
 
