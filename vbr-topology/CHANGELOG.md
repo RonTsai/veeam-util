@@ -2,7 +2,7 @@
 
 ## Known limitations
 
-Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, REST API 1.3-rev3).
+Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, REST API 1.3-rev3).
 
 **Testing**
 
@@ -172,7 +172,7 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
-## Unreleased
+## v1.14.0 (2026-12-03)
 
 ### Added
 
@@ -189,6 +189,14 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Python: corrupted restore points are not counted (REST 1.3-rev3 `isCorrupted`), as in PowerShell and the console.
 - `test/mock_vbr_rest.py`: `MOCK_REV3=1` serves REST 1.3-rev3 as seen on the VBR v13.2 lab.
 
+### Changed
+
+- Python: when `/jobs` is read one at a time, jobs REST does not describe there (HTTP 400 for plug-in jobs, HTTP 500
+  for jobs `/jobs/states` gives as `Unknown`) no longer count as unreadable, so the report still marks proxies and
+  repositories no job uses. The warning names the jobs that could not be read.
+- Python: application plug-in backups keep their grouping with REST 1.3-rev3, which names their platform
+  (`MicrosoftSql`, `SapHana`, `OracleRman`) instead of `CustomPlatform`.
+
 ### Fixed
 
 - Python: the objects of backups without backup files (file shares, object storage, Entra ID) showed no last backup.
@@ -203,14 +211,6 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   counted. They are left out now (`GetObjectOibsAll()` `IsCorrupted`), as in the console and Python.
 - PowerShell: the creation time of a plug-in platform backup is its oldest restore point, as in the console and
   Python. It was the oldest backup file, which VBR can keep hours later.
-
-### Changed
-
-- Python: when `/jobs` is read one at a time, jobs REST does not describe there (HTTP 400 for plug-in jobs, HTTP 500
-  for jobs `/jobs/states` gives as `Unknown`) no longer count as unreadable, so the report still marks proxies and
-  repositories no job uses. The warning names the jobs that could not be read.
-- Python: application plug-in backups keep their grouping with REST 1.3-rev3, which names their platform
-  (`MicrosoftSql`, `SapHana`, `OracleRman`) instead of `CustomPlatform`.
 
 ## v1.13.0 (2026-12-02)
 
