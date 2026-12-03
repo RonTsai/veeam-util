@@ -416,18 +416,21 @@ def collect_last_sessions(client, raw):
     """
     The last session of the jobs /jobs/states does not cover (plug-in platform jobs, found in /backups)
     and of the configuration backup: one request each, newest session first. A job state without a lastRun
-    (disabled jobs) but with a sessionId: that session, else the job's newest session.
+    (disabled jobs) but with a sessionId: that session, else the job's newest session, else the newest session
+    named "<job>\\..." (an immediate backup copy keeps its sessions under a worker job id, named
+    "<job>\\<source> (Incremental)").
     """
     known = {x.get("id") for x in raw.get("jobStates") or []} | {j.get("id") for j in raw.get("jobs") or []}
     wanted = {b.get("jobId") for b in raw.get("backups") or [] if b.get("jobId") and b.get("jobId") not in known}
-    queries = {jid: (None, f"jobIdFilter={jid}") for jid in wanted}
+    queries = {jid: (None, f"jobIdFilter={jid}", None) for jid in wanted}
     if raw.get("configBackup"):
-        queries["configBackup"] = (None, "typeFilter=ConfigurationBackup")
+        queries["configBackup"] = (None, "typeFilter=ConfigurationBackup", None)
     for x in raw.get("jobStates") or []:
         if x.get("id") and x.get("sessionId") and not x.get("lastRun"):
-            queries[x["id"]] = (str(x["sessionId"]), f"jobIdFilter={x['id']}")
+            queries[x["id"]] = (str(x["sessionId"]), f"jobIdFilter={x['id']}", x.get("name"))
     if not queries:
         return
+    newest = "orderColumn=CreationTime&orderAsc=false&limit=1"
 
     def why(e):
         if isinstance(e, urllib.error.HTTPError):
@@ -436,31 +439,33 @@ def collect_last_sessions(client, raw):
         return str(e) or type(e).__name__
 
     def last(item):
-        key, (sid, q) = item
-        s, err = None, None
-        if sid:
+        key, (sid, q, name) = item
+        steps = [(f"/sessions/{{id}}", f"/api/v1/sessions/{urllib.parse.quote(sid)}", None)] if sid else []
+        steps.append((f"/sessions?{q.split('=')[0]}", f"/api/v1/sessions?{q}&{newest}", None))
+        if name:
+            prefix = f"{name}\\"
+            steps.append(("/sessions?nameFilter",
+                          f"/api/v1/sessions?nameFilter={urllib.parse.quote(prefix + '*', safe='*')}&{newest}", prefix))
+        errs = []
+        for label, path, prefix in steps:
             try:
-                s = client._request("GET", f"/api/v1/sessions/{urllib.parse.quote(sid)}")
-                if not isinstance(s, dict) or not s.get("creationTime"):
-                    err, s = f"/sessions/{{id}} gave no session ({type(s).__name__})", None
-            except Exception as e:  # noqa: BLE001 - fall back to the job's newest session
-                err = f"/sessions/{{id}} {why(e)}"
-        if not s:
-            try:
-                res = client._request("GET", f"/api/v1/sessions?{q}&orderColumn=CreationTime&orderAsc=false&limit=1")
-                s = (res.get("data") or [None])[0] if isinstance(res, dict) else None
-            except Exception as e:  # noqa: BLE001 - the job just shows no last run
-                err = f"{err + '; ' if err else ''}/sessions?{q.split('=')[0]} {why(e)}"
-        if not isinstance(s, dict) or not s:
-            return key, None, err or (f"/sessions?{q.split('=')[0]} gave no session" if sid else None)
-        r = s.get("result")
-        return key, {"lastRun": _ts(s.get("creationTime")), "lastResult": r.get("result") if isinstance(r, dict) else r}, err
+                res = client._request("GET", path)
+            except Exception as e:  # noqa: BLE001 - try the next way; the job just shows no last run
+                errs.append(f"{label} {why(e)}")
+                continue
+            s = res if label == "/sessions/{id}" else ((res.get("data") or [None])[0] if isinstance(res, dict) else None)
+            if isinstance(s, dict) and s.get("creationTime") and (not prefix or str(s.get("name") or "").startswith(prefix)):
+                r = s.get("result")
+                return key, {"lastRun": _ts(s.get("creationTime")), "lastResult": r.get("result") if isinstance(r, dict) else r}, None
+            errs.append(f"{label} gave no session")
+        # Only a disabled job's lookup is worth a note: the others simply have no session yet
+        return key, None, "; ".join(errs) if sid else None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(last, queries.items()))
     raw["lastSessions"] = {k: v for k, v, _ in results if v}
     errs = [e for _, _, e in results if e]
-    note = f" ({len(errs)} with errors, first: {errs[0][:200]})" if errs else ""
+    note = f" ({len(errs)} not found, first: {errs[0][:300]})" if errs else ""
     print(f"  [OK]   {lap()} {'last sessions':<22} {len(raw['lastSessions'])}{note}")
 
 
