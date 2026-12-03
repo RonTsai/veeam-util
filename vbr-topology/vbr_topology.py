@@ -443,9 +443,10 @@ def collect_last_sessions(client, raw):
         steps = [(f"/sessions/{{id}}", f"/api/v1/sessions/{urllib.parse.quote(sid)}", None)] if sid else []
         steps.append((f"/sessions?{q.split('=')[0]}", f"/api/v1/sessions?{q}&{newest}", None))
         if name:
-            prefix = f"{name}\\"
-            steps.append(("/sessions?nameFilter",
-                          f"/api/v1/sessions?nameFilter={urllib.parse.quote(prefix + '*', safe='*')}&{newest}", prefix))
+            # "<job>\\*" finds nothing (REST takes the backslash as an escape): ask for "<job>*" and keep the names
+            # starting with "<job>\\"; 20 of them, so newer sessions of a job named "<job> 2" cannot hide them
+            steps.append(("/sessions?nameFilter", f"/api/v1/sessions?nameFilter={urllib.parse.quote(name + '*', safe='*')}"
+                                                  f"&{newest.replace('limit=1', 'limit=20')}", f"{name}\\"))
         errs = []
         for label, path, prefix in steps:
             try:
@@ -453,8 +454,10 @@ def collect_last_sessions(client, raw):
             except Exception as e:  # noqa: BLE001 - try the next way; the job just shows no last run
                 errs.append(f"{label} {why(e)}")
                 continue
-            s = res if label == "/sessions/{id}" else ((res.get("data") or [None])[0] if isinstance(res, dict) else None)
-            if isinstance(s, dict) and s.get("creationTime") and (not prefix or str(s.get("name") or "").startswith(prefix)):
+            items = [res] if label == "/sessions/{id}" else ((res.get("data") or []) if isinstance(res, dict) else [])
+            s = next((x for x in items if isinstance(x, dict) and x.get("creationTime")
+                      and (not prefix or str(x.get("name") or "").startswith(prefix))), None)
+            if s:
                 r = s.get("result")
                 return key, {"lastRun": _ts(s.get("creationTime")), "lastResult": r.get("result") if isinstance(r, dict) else r}, None
             errs.append(f"{label} gave no session")

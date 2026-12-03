@@ -181,7 +181,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Python: a disabled job showed no last run or result: `/jobs/states` leaves out its `lastRun`, so the time now comes
   from its last session (`sessionId`), else from the job's newest session (`/sessions?jobIdFilter=`), else from the
   newest session named `<job>\...`: an immediate backup copy keeps its sessions under a worker job id, named
-  `<job>\<source> (Incremental)`, and its state's `sessionId` gives HTTP 404. When none is found, the console's
+  `<job>\<source> (Incremental)`, and its state's `sessionId` gives HTTP 404. (`nameFilter=<job>\*` finds nothing, as
+  REST takes the backslash as an escape: Python asks for `<job>*` and keeps the names starting with `<job>\`.) When none is found, the console's
   "last sessions" line says why.
 - Python: a Hyper-V VM in a cluster is drawn from its host (the cluster member in its `urn`) when the report has that
   host, as in PowerShell, and its location shows `cluster\host`. It was drawn from the cluster.

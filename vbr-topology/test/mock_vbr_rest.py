@@ -10,7 +10,8 @@ MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in 
 HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
 for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
 Application Backup Repository endpoint, a disabled job whose state has no lastRun (only a sessionId, which
-/sessions/{id} rejects; it is found by name) and a Hyper-V VM in a cluster (the member host only in its urn).
+/sessions/{id} rejects; it is found by name, next to a newer session of "VMware-Dev 2") and a Hyper-V VM in a
+cluster (the member host only in its urn).
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -68,6 +69,9 @@ if os.environ.get("MOCK_REV3"):
     RAW.setdefault("sessions", []).append({"id": "s-dev", "jobId": "j2-worker", "name": "VMware-Dev\\Dev (Incremental)",
                                            "sessionType": "BackupCopyJob", "creationTime": "2026-10-09T02:33:00-07:00",
                                            "result": {"result": "Success"}})
+    # A newer session of another job whose name starts the same: not VMware-Dev's
+    RAW["sessions"].append({"id": "s-dev2", "jobId": "j-other", "name": "VMware-Dev 2", "sessionType": "Backup",
+                            "creationTime": "2026-10-20T01:00:00-07:00", "result": {"result": "Failed"}})
     # A Hyper-V VM in a cluster: hostName is the cluster, the member host is only in the urn
     next(j for j in RAW["jobs"] if j["id"] == "j3")["virtualMachines"]["includes"].append(
         {"inventoryObject": {"hostName": "hvclu01.corp.local", "name": "app01", "type": "VirtualMachine",
@@ -177,7 +181,8 @@ class VbrHandler(BaseHTTPRequestHandler):
             items = [x for x in RAW.get("sessions", [])
                      if ("jobIdFilter" not in q or x.get("jobId") == q["jobIdFilter"][0])
                      and ("typeFilter" not in q or x.get("sessionType") in q["typeFilter"])
-                     and ("nameFilter" not in q or fnmatch.fnmatchcase(x.get("name") or "", q["nameFilter"][0]))]
+                     and ("nameFilter" not in q or ("\\*" not in q["nameFilter"][0]   # VBR: "\\*" matches nothing
+                                                    and fnmatch.fnmatchcase(x.get("name") or "", q["nameFilter"][0])))]
             return self.page(sorted(items, key=lambda x: x["creationTime"], reverse=True), q)
         m = re.match(r"^/api/v1/backups/([^/]+)/backupFiles$", u.path)
         if m:
