@@ -9,8 +9,8 @@ cannot serialize).
 MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in platform names, application plug-in /
 HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
 for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
-Application Backup Repository endpoint, a disabled job whose state has no lastRun (only a sessionId) and a Hyper-V
-VM in a cluster (the member host only in its urn).
+Application Backup Repository endpoint, a disabled job whose state has no lastRun (only a sessionId, which
+/sessions/{id} rejects) and a Hyper-V VM in a cluster (the member host only in its urn).
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -165,6 +165,9 @@ class VbrHandler(BaseHTTPRequestHandler):
             return self.page(v, q) if isinstance(v, list) else self.send_json(v)
         m = re.match(r"^/api/v1/sessions/([^/]+)$", u.path)
         if m:
+            # As on the VBR v13.2 lab, a disabled job's session (its state's sessionId) cannot be read by id
+            if m.group(1) == "s-dev":
+                return self.send_json({"errorCode": "NotFound", "message": "Session not found."}, 404)
             sess = next((x for x in RAW.get("sessions", []) if x.get("id") == m.group(1)), None)
             return self.send_json(sess) if sess else self.send_json({}, 404)
         if u.path == "/api/v1/sessions":

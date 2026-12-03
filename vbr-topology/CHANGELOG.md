@@ -179,7 +179,8 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 ### Fixed
 
 - Python: a disabled job showed no last run or result: `/jobs/states` leaves out its `lastRun`, so the time now comes
-  from its last session (`sessionId`).
+  from its last session (`sessionId`), else from the job's newest session (`/sessions?jobIdFilter=`). The console's
+  "last sessions" line shows the first error of these requests.
 - Python: a Hyper-V VM in a cluster is drawn from its host (the cluster member in its `urn`) when the report has that
   host, as in PowerShell, and its location shows `cluster\host`. It was drawn from the cluster.
 - PowerShell: corrupted restore points of plug-in platform backups (Nutanix AHV, Proxmox VE, HPE Morpheus VME) were
