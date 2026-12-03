@@ -320,6 +320,8 @@ function agentpoint($time, $gb, $corrupted = $false) {
 # The newest point is corrupted: not counted, as in the console, but its time and file are
 $global:RPs["a1"] = @((agentpoint "2026-10-26 20:00" 60), (agentpoint "2026-10-27 20:00" 4), (agentpoint "2026-10-28 20:00" 1 $true))
 $global:RPs["bimp"] = @((rpoint "legacy01" "2026-03-02 22:00" 25), (rpoint "legacy01" "2026-03-03 22:00" 2))
+# A backup exported from a restore point (IsExported): the console's Exported type
+$global:RPs["bexp"] = @((rpoint "app01" "2026-10-08 22:10" 18))
 function ahvfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); BackupId = (gid "bj4c"); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
 $global:AhvFiles = @(((ahvfile "2026-10-25 01:00" 20) | ForEach-Object { $_.Id = (gid "ahvf1"); $_ }), (ahvfile "2026-10-26 01:00" 1), (ahvfile "2026-10-27 01:00" 1))
 # j1 also has a per-machine child backup that returns the same restore points (counted once); an old
@@ -361,12 +363,15 @@ function Get-VBRBackup {
         RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-09-14 22:00" } @{ GetAllChildrenStorages = { @(pfile "2026-09-14 22:00" 2) } }
     New-Obj @{ Id = (gid "bimp"); JobId = [guid]::Empty; Name = "Legacy-VMs"; JobType = "PerVmParentBackup"; Platform = "EVmware"; IsImported = $true
         RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-03-02 22:00" }
+    New-Obj @{ Id = (gid "bexp"); JobId = [guid]::Empty; Name = "VMware-Prod-Daily_clone1"; JobType = "PerVmParentBackup"; Platform = "EVmware"
+        IsImported = $false; IsExported = $true; RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-08 22:10" }
 }
 function Get-VBRRestorePoint($Backup) {
     if ("$($Backup.JobType)" -eq "VmbApiPolicyTempJob" -or $Backup.Id -eq (gid "bj4c") -or $Backup.Id -eq (gid "bold")) {
         throw "Cannot get restore points from backup $($Backup.Name), because it is encrypted or created by an enterprise application plug-in."
     }
     if ($Backup.Id -eq (gid "bimp")) { return $global:RPs["bimp"] }
+    if ($Backup.Id -eq (gid "bexp")) { return $global:RPs["bexp"] }
     $k = @($global:RPs.Keys | Where-Object { (gid $_) -eq $Backup.JobId })[0]
     if ($k) { $global:RPs[$k] }
 }

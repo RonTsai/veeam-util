@@ -140,9 +140,11 @@ const I18N = {
     note_pluginObjectLocation: "The REST API gives no host for plug-in platform VMs (/api/v1/backupObjects). The PowerShell collector shows it.",
     note_shareSize: "The job settings hold no size for a file share or an object storage bucket.",
     note_restImported: "The REST API's backups carry no imported flag, so the console's Disk (Imported) cannot be told apart: these backups are listed with the others above. The PowerShell collector lists them under Imported.",
+    note_restExported: "The REST API's backups carry no exported flag, so the console's Exported backups cannot be told apart: they are listed with the others above. The PowerShell collector lists exported image-level backups under Exported.",
     backupsTitle: "Backups", backupsHint: "As the VBR console's Backups view lists them, including storage snapshots and backups whose job no longer exists. Click a backup to see its VMs.",
     backupsImported: "Imported (backups that no job of this server made: the console's Disk (Imported))",
     backupsOrphaned: "Orphaned (application plug-in backups whose job no longer exists: the console's Disk (Orphaned))",
+    backupsExported: "Exported (backups exported from a job's restore points: the console's Exported type)",
     thBackup: "Backup", thPlatform: "Platform", thCreated: "Created",
     enabled: "Enabled", disabled: "Disabled",
     kind_backup: "Backup server", kind_em: "Enterprise Manager", kind_vone: "Veeam ONE", kind_agent: "Veeam Agent",
@@ -186,9 +188,11 @@ const I18N = {
     note_pluginObjectLocation: "REST API 沒有提供 plug-in 平台 VM 的主機（/api/v1/backupObjects）。PowerShell collector 會顯示主機。",
     note_shareSize: "Job 設定不含 file share 或 object storage bucket 的大小。",
     note_restImported: "REST API 的備份資料沒有 imported 旗標，無法分出主控台的 Disk (Imported)：這些備份列在上面一般的備份裡。PowerShell collector 會把它們列在 Imported 底下。",
+    note_restExported: "REST API 的備份資料沒有 exported 旗標，無法分出主控台的 Exported 備份：這些備份列在上面一般的備份裡。PowerShell collector 會把匯出的 image-level 備份列在 Exported 底下。",
     backupsTitle: "Backups", backupsHint: "與 VBR 主控台的 Backups 畫面相同，包含儲存快照，以及 job 已不存在的備份。點一下備份可看各台 VM。",
     backupsImported: "Imported (不是這台 server 的 job 產生的備份，即主控台的 Disk (Imported))",
     backupsOrphaned: "Orphaned (job 已經不存在的 application plug-in 備份，即主控台的 Disk (Orphaned))",
+    backupsExported: "Exported (從 job 的 restore point 匯出的備份，即主控台的 Exported 類型)",
     thBackup: "備份", thPlatform: "平台", thCreated: "建立時間",
     enabled: "Enabled", disabled: "Disabled",
     kind_server: "其他受管伺服器", kind_ext_host: "Plug-in 平台",
@@ -750,13 +754,17 @@ function tables() {
   document.querySelectorAll("#jobTable tr.job.has").forEach(tr => tr.onclick = () => toggleJob(tr));
   showSelJob();
   // Backups, as the VBR console's Backups view lists them; each expands to its VMs
-  // Imported and orphaned backups come last, each under its own heading, as the console's Disk (Imported) and
-  // Disk (Orphaned) nodes
-  const bks = MODEL.backups || [], stateRank = st => ({ imported: 1, orphaned: 2 })[st] || 0;
-  const stateHead = { imported: "backupsImported", orphaned: "backupsOrphaned" };
-  const impNote = ((MODEL.vbr || {}).backupsUnavailable || {}).imported;
-  const impHead = impNote ? `<tr class="group"><td colspan="8">${esc(t("backupsImported"))} <span class="na">${
-    esc(t("notAvailable"))}<sup>1</sup></span></td></tr>` : "";
+  // Imported, orphaned and exported backups come last, each under its own heading, as the console's Disk (Imported),
+  // Disk (Orphaned) and Exported backups
+  const bks = MODEL.backups || [], stateRank = st => ({ imported: 1, orphaned: 2, exported: 3 })[st] || 0;
+  const stateHead = { imported: "backupsImported", orphaned: "backupsOrphaned", exported: "backupsExported" };
+  // A state the collector cannot tell apart (vbr.backupsUnavailable): its heading with "n/a" and a numbered note, in
+  // its place among the others
+  const bkUnav = (MODEL.vbr || {}).backupsUnavailable || {};
+  const naStates = ["imported", "exported"].filter(st => bkUnav[st]);
+  const naHead = st => `<tr class="group"><td colspan="8">${esc(t(stateHead[st]))} <span class="na">${
+    esc(t("notAvailable"))}<sup>${naStates.indexOf(st) + 1}</sup></span></td></tr>`;
+  const naHeads = (from, to, cur) => naStates.filter(st => stateRank(st) > from && stateRank(st) <= to && st !== cur).map(naHead).join("");
   const bkOrder = bks.map((b, i) => i).sort((a, c) => stateRank(bks[a].state) - stateRank(bks[c].state) || a - c);
   document.getElementById("backupSection").style.display = bks.length ? "" : "none";
   document.getElementById("backupTable").innerHTML = th(["thBackup", "thJob", "thRepo", "thPlatform", "thCreated", "thPoints", "thLast", "thDisk"]) +
@@ -770,19 +778,17 @@ function tables() {
       const gk = b.group ? `${b.state || ""}|${b.group}` : "", shut = closedGroups.has(gk);
       const ghead = b.group && !(prev && prev.group === b.group && prev.state === b.state)
         ? `<tr class="group app" data-g="${esc(gk)}"><td colspan="8"><span class="caret">${shut ? "▸" : "▾"}</span>${esc(b.group)}</td></tr>` : "";
-      // A collector that cannot tell imported backups apart (vbr.backupsUnavailable.imported): an Imported heading
-      // with "n/a" and a note, before the orphaned backups
-      const naHead = impNote && b.state === "orphaned" && (!prev || prev.state !== "orphaned") ? impHead : "";
-      return naHead + head + ghead + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}${b.group ? " ingroup" : ""}" data-i="${i}"${
+      const na = naHeads(prev ? stateRank(prev.state) : 0, stateRank(b.state), b.state);
+      return na + head + ghead + `<tr class="job${has ? " has" : ""}${open ? " open" : ""}${b.group ? " ingroup" : ""}" data-i="${i}"${
         b.group ? ` data-in="${esc(gk)}"${shut ? " hidden" : ""}` : ""}><td><span class="caret">${has ? (open ? "▾" : "▸") : ""}</span>${esc(b.name)}${
         has ? `<span class="count">(${objs.length})</span>` : ""}</td><td>${esc(b.job ?? "—")}</td><td>${esc(b.repository ?? "—")}</td><td>${esc(b.platform ?? "—")}</td>
         <td class="nowrap">${esc(b.created ?? "—")}</td><td class="num">${esc(b.restorePoints ?? "—")}</td><td class="nowrap">${esc(b.lastBackup ?? "—")}</td>
         <td class="num">${esc(fmtBytes(b.onDisk))}</td></tr>` + (has ? `<tr class="objs" data-for="${i}"${open ? "" : " hidden"}><td colspan="8"><table>${
         th(["thVm", "thPoints", "thLast", "thDisk"])}${objs.map(o => `<tr><td>${esc(o.name)}</td><td class="num">${esc(o.restorePoints ?? "—")}</td>
         <td class="nowrap">${esc(o.lastBackup ?? "—")}</td><td class="num">${esc(fmtBytes(o.onDisk))}</td></tr>`).join("")}</table></td></tr>` : "");
-    }).join("") + (impNote && !bks.some(b => b.state === "orphaned") ? impHead : "");
-  document.getElementById("backupNotes").innerHTML = impNote ?
-    `${esc(t("jobNotesTitle"))}<ol><li>${esc(t("note_" + impNote))}</li></ol>` : "";
+    }).join("") + naHeads(bkOrder.length ? stateRank(bks[bkOrder[bkOrder.length - 1]].state) : 0, 9);
+  document.getElementById("backupNotes").innerHTML = naStates.length ?
+    `${esc(t("jobNotesTitle"))}<ol>${naStates.map(st => `<li>${esc(t("note_" + bkUnav[st]))}</li>`).join("")}</ol>` : "";
   document.querySelectorAll("#backupTable tr.job.has").forEach(tr => tr.onclick = () => {
     const i = +tr.dataset.i, on = !openBackups.has(i);
     on ? openBackups.add(i) : openBackups.delete(i);

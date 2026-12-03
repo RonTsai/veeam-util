@@ -35,9 +35,10 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   name (`GetDbPostgreSqlOibs()` / `GetDbOracleOibs()`) untested.
 - Only application plug-in backups are marked as orphaned (they have no job id once their job is deleted). Other
   orphaned backups (the console's Disk (Orphaned) and Object Storage (Orphaned)) are listed with the others: no
-  property tells them apart from other backups without a job. Python also lists imported backups with the others
-  (its report shows the Imported heading as "n/a" with a note), and would mark an imported plug-in backup as
-  orphaned.
+  property tells them apart from other backups without a job. Python also lists imported and exported backups with
+  the others (its report shows the Imported and Exported headings as "n/a" with a note), and would mark an imported
+  plug-in backup as orphaned. PowerShell marks exported image-level backups (`IsExported`) but not exported file share
+  backups, which it does not list.
 - Backup copies from an Application Backup Repository report a size on disk of 0.
 - Without PowerCLI or `--vcenter-user`, components are matched to hosts by VM name only. Proxies
   registered by IP, and VMs whose name differs from their hostname, show as "Physical / unknown host".
@@ -148,7 +149,7 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Repositories without a host of their own (object storage, dedup appliances) show as "Unknown / physical".
 - REST 1.3-rev3 (VBR 13.2) also adds Red Hat OpenStack, Virtuozzo and other platforms, storage copy jobs and
   snapshots, and replica restore point counts and sizes, which this version does not use yet. It still has no
-  imported flag for backups, no `immutableUntil` for backup files (the field is documented but was not returned in the
+  imported or exported flag for backups, no `immutableUntil` for backup files (the field is documented but was not returned in the
   lab), and no Enterprise Manager registration.
 - The last backup of an HPE Morpheus VME (plug-in platform) object can be hours off in an imported backup: REST
   gives some restore points a time that differs from the console's by 9 hours (seen on one imported backup).
@@ -174,6 +175,9 @@ Current as of v1.13.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 ### Added
 
+- Both collectors: exported backups (the console's Exported type) get their own heading after Orphaned. PowerShell
+  marks them from `IsExported` (image-level backups); Python shows the heading as "n/a" with the note `restExported`,
+  as REST has no exported flag. Model: `backups[].state = "exported"`, `vbr.backupsUnavailable.exported`.
 - Python: REST API 1.3-rev3 (VBR v13.2) is used when the server offers it (older versions as before). The Jobs table
   then also lists the jobs that only `/jobs/states` gives: application plug-in jobs (policies VBR manages and jobs the
   plug-in manages, under the "Veeam Plug-ins" card), HPE Morpheus VME jobs without backups, Hyper-V replication jobs

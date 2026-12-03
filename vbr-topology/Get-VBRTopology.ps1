@@ -1344,6 +1344,8 @@ foreach ($k in $vmsByBackup.Keys) {
         platform = $(if ($pf) { $pf } else { $null }) }
     # Imported backups: the console's Disk (Imported) node, not Disk
     if ((Get-Prop $b @("IsImported")) -eq $true) { $row["state"] = "imported" }
+    # Exported backups (from a job's restore points): the console's Exported type
+    elseif ((Get-Prop $b @("IsExported")) -eq $true) { $row["state"] = "exported" }
     # Orphaned application plug-in backups: the console's Disk (Orphaned) node. Their job was deleted, so they have
     # no job id (a job the plug-in manages has one). Other backups without a job cannot be told from orphaned ones
     elseif ("$($b.JobType)" -match $pluginBackupTypes -and -not $nameById[$jid] -and "$(Get-Prop $b @('JobId'))" -match '^[0-]*$') {
