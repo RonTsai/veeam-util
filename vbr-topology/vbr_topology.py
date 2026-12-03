@@ -1560,6 +1560,8 @@ def build_model(raw, csv_rows=()):
                 label += " (immutable)"
             badges = ["M"]
         cap, free = st.get("capacityGB"), st.get("freeGB")
+        # -1: unknown (Veeam Data Cloud Vault and other cloud repositories; the console shows N/A)
+        cap, free = [None if isinstance(v, (int, float)) and v < 0 else v for v in (cap, free)]
         details = {"Type": t, "Host": host_name(hid) or st.get("hostName") or mode,
                    "Path": st.get("path") or (r.get("repository") or {}).get("path")
                    or (r.get("share") or {}).get("sharePath") or find_first(r, "bucketName"),

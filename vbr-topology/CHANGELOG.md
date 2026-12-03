@@ -43,10 +43,17 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Without PowerCLI or `--vcenter-user`, components are matched to hosts by VM name only. Proxies
   registered by IP, and VMs whose name differs from their hostname, show as "Physical / unknown host".
 - As in the VBR console, a job shows no last result without a last run time, except a policy-type backup copy job
-  (immediate copy) that has not run as itself, such as a disabled one: the console shows its last session's result
-  without a time, and so do both collectors (PowerShell: `LatestRunLocal` empty; REST: a job state with a `sessionId`
-  but no `lastRun`). Agent policies the agent manages itself show N/A (the web console shows "—"). REST lists such a
+  (immediate copy) that has not run as itself, such as a disabled one: the console can show its last session's result
+  without a time (seen on one VBR; on another the console showed the time). Python follows the job state in
+  `/jobs/states`, which matched the console on both. PowerShell leaves the time empty when `LatestRunLocal` is empty,
+  which is wrong when the console shows a time. Agent policies the agent manages itself show N/A. REST lists such a
   job's sessions only under its worker jobs (`<job>\<source> (Incremental)`), not its own session.
+- The web console of VBR v13 shows some things differently from the Windows console, which both collectors follow: a
+  job without a last run time can show a result ("— / Success"); some type and platform names differ (`SAP HANA
+  Backup` for `SAP Backup`, `SAP HANA Linux` and `Microsoft SQL` for `HANA Linux` and `Microsoft SQL Server on
+  Windows`); an application plug-in backup without backup files is listed (creation time 1/1/01); agent policies show
+  "—" instead of N/A; the general-purpose proxy on the backup server is named "Backup Proxy". Last Run is relative in
+  both consoles ("7 days ago").
 - VMware VM sizes can be 0.1 GB above the console's job wizard (25.1 GB against 25.0 GB for a VM with 25 GB
   of disks). Both collectors start from the used space of all the VM's files minus its swap file (PowerShell:
   `UsedSize`, Python: the REST `size`, which has one decimal); the wizard seems to count the disks alone or to
@@ -171,6 +178,13 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   for Hyper-V, `Computer` / `Linux Computer` for a computer added to an agent job on its own).
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
+
+## Unreleased
+
+### Fixed
+
+- Python: repositories whose capacity REST gives as -1 (Veeam Data Cloud Vault and other cloud repositories) showed
+  "-1 GB" and an empty usage bar. Their capacity and free space are left out now, as the console shows N/A.
 
 ## v1.14.0 (2026-12-03)
 
