@@ -426,61 +426,31 @@ def backup_job_id(b, job_ids_by_name, known_ids):
 def collect_last_sessions(client, raw):
     """
     The last session of the jobs /jobs/states does not cover (plug-in platform jobs, found in /backups)
-    and of the configuration backup: one request each, newest session first. A job state without a lastRun
-    (disabled jobs) but with a sessionId: that session, else the job's newest session, else the newest session
-    named "<job>\\..." (an immediate backup copy keeps its sessions under a worker job id, named
-    "<job>\\<source> (Incremental)").
+    and of the configuration backup: one request each, newest session first.
     """
     known = {x.get("id") for x in raw.get("jobStates") or []} | {j.get("id") for j in raw.get("jobs") or []}
     wanted = {b.get("jobId") for b in raw.get("backups") or [] if b.get("jobId") and b.get("jobId") not in known}
-    queries = {jid: (None, f"jobIdFilter={jid}", None) for jid in wanted}
+    queries = {jid: f"jobIdFilter={jid}" for jid in wanted}
     if raw.get("configBackup"):
-        queries["configBackup"] = (None, "typeFilter=ConfigurationBackup", None)
-    for x in raw.get("jobStates") or []:
-        if x.get("id") and x.get("sessionId") and not x.get("lastRun"):
-            queries[x["id"]] = (str(x["sessionId"]), f"jobIdFilter={x['id']}", x.get("name"))
+        queries["configBackup"] = "typeFilter=ConfigurationBackup"
     if not queries:
         return
-    newest = "orderColumn=CreationTime&orderAsc=false&limit=1"
-
-    def why(e):
-        if isinstance(e, urllib.error.HTTPError):
-            d = _http_detail(e)
-            return f"HTTP {e.code}{': ' + d if d else ''}"
-        return str(e) or type(e).__name__
 
     def last(item):
-        key, (sid, q, name) = item
-        steps = [(f"/sessions/{{id}}", f"/api/v1/sessions/{urllib.parse.quote(sid)}", None)] if sid else []
-        steps.append((f"/sessions?{q.split('=')[0]}", f"/api/v1/sessions?{q}&{newest}", None))
-        if name:
-            # "<job>\\*" finds nothing (REST takes the backslash as an escape): ask for "<job>*" and keep the names
-            # starting with "<job>\\"; 20 of them, so newer sessions of a job named "<job> 2" cannot hide them
-            steps.append(("/sessions?nameFilter", f"/api/v1/sessions?nameFilter={urllib.parse.quote(name + '*', safe='*')}"
-                                                  f"&{newest.replace('limit=1', 'limit=20')}", f"{name}\\"))
-        errs = []
-        for label, path, prefix in steps:
-            try:
-                res = client._request("GET", path)
-            except Exception as e:  # noqa: BLE001 - try the next way; the job just shows no last run
-                errs.append(f"{label} {why(e)}")
-                continue
-            items = [res] if label == "/sessions/{id}" else ((res.get("data") or []) if isinstance(res, dict) else [])
-            s = next((x for x in items if isinstance(x, dict) and x.get("creationTime")
-                      and (not prefix or str(x.get("name") or "").startswith(prefix))), None)
-            if s:
-                r = s.get("result")
-                return key, {"lastRun": _ts(s.get("creationTime")), "lastResult": r.get("result") if isinstance(r, dict) else r}, None
-            errs.append(f"{label} gave no session")
-        # Only a disabled job's lookup is worth a note: the others simply have no session yet
-        return key, None, "; ".join(errs) if sid else None
+        key, q = item
+        try:
+            res = client._request("GET", f"/api/v1/sessions?{q}&orderColumn=CreationTime&orderAsc=false&limit=1")
+            s = (res.get("data") or [None])[0] if isinstance(res, dict) else None
+        except Exception:  # noqa: BLE001 - the job just shows no last run
+            return key, None
+        if not s:
+            return key, None
+        r = s.get("result")
+        return key, {"lastRun": _ts(s.get("creationTime")), "lastResult": r.get("result") if isinstance(r, dict) else r}
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(last, queries.items()))
-    raw["lastSessions"] = {k: v for k, v, _ in results if v}
-    errs = [e for _, _, e in results if e]
-    note = f" ({len(errs)} not found, first: {errs[0][:300]})" if errs else ""
-    print(f"  [OK]   {lap()} {'last sessions':<22} {len(raw['lastSessions'])}{note}")
+        raw["lastSessions"] = {k: v for k, v in pool.map(last, queries.items()) if v}
+    print(f"  [OK]   {lap()} {'last sessions':<22} {len(raw['lastSessions'])}")
 
 
 def backup_stats(raw):
@@ -1703,14 +1673,10 @@ def build_model(raw, csv_rows=()):
     job_ids_by_name = {j.get("name"): j.get("id") for j in jobs if j.get("name")}
     per_backup = backup_stats(raw)
     # Last run and result: /jobs/states, else the job's last session (plug-in jobs, configuration backup)
-    job_state = {x.get("id"): {"lastRun": _ts(x.get("lastRun")), "lastResult": x.get("lastResult"), "status": x.get("status")}
+    job_state = {x.get("id"): {"lastRun": _ts(x.get("lastRun")), "lastResult": x.get("lastResult"), "status": x.get("status"),
+                               "sessionId": x.get("sessionId")}
                  for x in raw.get("jobStates") or [] if x.get("id")}
-    for jid, v in (raw.get("lastSessions") or {}).items():
-        if jid not in job_state:
-            job_state[jid] = v
-        elif not job_state[jid].get("lastRun"):
-            # A disabled job's state has no lastRun: its last session (sessionId) gives the time
-            job_state[jid].update({"lastRun": v.get("lastRun"), "lastResult": job_state[jid].get("lastResult") or v.get("lastResult")})
+    job_state.update({jid: v for jid, v in (raw.get("lastSessions") or {}).items() if jid not in job_state})
 
     def state_disabled(jid):
         # /jobs/states status: Disabled, or another state (enabled); None when the job is not there
@@ -1718,14 +1684,16 @@ def build_model(raw, csv_rows=()):
         return None if not st else st == "Disabled"
 
     def last_run(jid, job_type=""):
-        # As in the console: no result without a run time, and N/A for policies the agent manages itself
+        # As in the console: no result without a run time unless the job had a session (a disabled policy-type copy
+        # job: its state has a sessionId but no lastRun, and the console shows its result without a time), and N/A for
+        # policies the agent manages itself
         st = job_state.get(jid) or {}
         res = st.get("lastResult")
         if job_type.endswith("Agent Policy"):
             return {"lastRun": st.get("lastRun"), "lastResult": "N/A"}
         if st.get("status") == "Running":   # lastResult is None while the job runs
             return {"lastRun": st.get("lastRun"), "lastResult": "Running"}
-        keep = st.get("lastRun") and res not in (None, "None")
+        keep = (st.get("lastRun") or st.get("sessionId")) and res not in (None, "None")
         return {"lastRun": st.get("lastRun"), "lastResult": res if keep else None}
     replica_targets = []   # (proxies or source hosts, destination host, its vCenter, label): linked once ESXi hosts are known
     tenant_names = {e.get("id"): e.get("name") or e.get("azureTenantId") for e in raw.get("entraIdTenants") or [] if e.get("id")}

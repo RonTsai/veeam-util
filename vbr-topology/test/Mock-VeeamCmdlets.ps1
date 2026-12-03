@@ -145,6 +145,9 @@ gfs $J10 $false 1 1 1
 function lastsess($job, $time, $result) {
     $job | Add-Member -Force -MemberType ScriptMethod -Name FindLastSession -Value ([scriptblock]::Create("[pscustomobject]@{ CreationTime = [datetime]'$time'; Result = '$result' }"))
 }
+# ABR-to-Repo01 (an immediate, policy-type copy job) has not run as itself: LatestRunLocal is empty, so the report shows
+# its last session's result without a time, as the console does
+lastsess $J10 "2026-10-09 02:33" "Success"; $J10 | Add-Member -Force LatestRunLocal ([datetime]::MinValue)
 lastsess $J1 "2026-10-27 22:00" "Success"; lastsess $J2 "2026-10-27 23:00" "Warning"; lastsess $J3 "2026-10-27 21:00" "Failed"; lastsess $J4 "2026-10-27 01:00" "Success"
 function Get-VBRComputerBackupJobSession {
     [pscustomobject]@{ JobId = (gid "a1"); CreationTime = [datetime]"2026-10-27 20:00"; Result = "Success"; State = "Stopped" }

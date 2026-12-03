@@ -10,8 +10,7 @@ MOCK_REV3=1 serves REST 1.3-rev3 (VBR 13.2) as the lab did: application plug-in 
 HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on the jobs it does not describe (HTTP 400
 for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
 Application Backup Repository endpoint, a file share backup without backup files, a disabled job whose state has
-no lastRun (only a sessionId, which /sessions/{id} rejects; it is found by name, next to a newer session of
-"VMware-Dev 2") and a Hyper-V VM in a cluster (the member host only in its urn).
+a result but no lastRun, and a Hyper-V VM in a cluster (the member host only in its urn).
 The vCenter mock rejects the password "bad".
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
@@ -68,18 +67,12 @@ if os.environ.get("MOCK_REV3"):
     JOBS_FAIL = {"j13": (400, "Specify job of supported platform type."), "j18": (400, "Specify job of supported platform type."),
                  "plug1": (400, "Specify job of supported platform type."),
                  "j19": (500, "ServiceUnavailable Specified argument was out of the range of valid values. (Parameter 'Type 0 doesn't exist')")}
-    # A disabled job: /jobs/states leaves out lastRun but gives the last session's id
+    # A disabled job: /jobs/states gives its last result and session id but no lastRun (the console shows the result
+    # without a time)
     for x in RAW["jobStates"]:
         if x["id"] == "j2":
             x.update({"status": "Disabled", "sessionId": "s-dev", "lastResult": "Success"})
             x.pop("lastRun", None)
-    # As an immediate backup copy on the lab: the session is under a worker job id, named "<job>\\<source> (Incremental)"
-    RAW.setdefault("sessions", []).append({"id": "s-dev", "jobId": "j2-worker", "name": "VMware-Dev\\Dev (Incremental)",
-                                           "sessionType": "BackupCopyJob", "creationTime": "2026-10-09T02:33:00-07:00",
-                                           "result": {"result": "Success"}})
-    # A newer session of another job whose name starts the same: not VMware-Dev's
-    RAW["sessions"].append({"id": "s-dev2", "jobId": "j-other", "name": "VMware-Dev 2", "sessionType": "Backup",
-                            "creationTime": "2026-10-20T01:00:00-07:00", "result": {"result": "Failed"}})
     # A Hyper-V VM in a cluster: hostName is the cluster, the member host is only in the urn
     next(j for j in RAW["jobs"] if j["id"] == "j3")["virtualMachines"]["includes"].append(
         {"inventoryObject": {"hostName": "hvclu01.corp.local", "name": "app01", "type": "VirtualMachine",
@@ -180,9 +173,6 @@ class VbrHandler(BaseHTTPRequestHandler):
             return self.page(v, q) if isinstance(v, list) else self.send_json(v)
         m = re.match(r"^/api/v1/sessions/([^/]+)$", u.path)
         if m:
-            # As on the VBR v13.2 lab, a disabled job's session (its state's sessionId) cannot be read by id
-            if m.group(1) == "s-dev":
-                return self.send_json({"errorCode": "NotFound", "message": "Session not found."}, 404)
             sess = next((x for x in RAW.get("sessions", []) if x.get("id") == m.group(1)), None)
             return self.send_json(sess) if sess else self.send_json({}, 404)
         if u.path == "/api/v1/sessions":
