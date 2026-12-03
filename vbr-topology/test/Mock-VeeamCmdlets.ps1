@@ -319,10 +319,11 @@ function agentpoint($time, $gb, $corrupted = $false) {
 }
 # The newest point is corrupted: not counted, as in the console, but its time and file are
 $global:RPs["a1"] = @((agentpoint "2026-10-26 20:00" 60), (agentpoint "2026-10-27 20:00" 4), (agentpoint "2026-10-28 20:00" 1 $true))
-# Legacy-VMs: its first file carries the writer's time zone, 3 hours after its restore point (as a Unix agent's file on a
-# server west of it): the creation time is the restore point's, 2026-03-02 22:02
-$legacyFirst = rpoint "legacy01" "2026-03-03 01:00" 25; $legacyFirst.CreationTime = [datetime]"2026-03-02 22:02"
-$global:RPs["bimp"] = @($legacyFirst, (rpoint "legacy01" "2026-03-03 22:00" 2))
+$global:RPs["bimp"] = @((rpoint "legacy01" "2026-03-02 22:00" 25), (rpoint "legacy01" "2026-03-03 22:00" 2))
+# Agent-Unix (a Solaris agent east of the backup server): its files carry the agent's time zone, 3 hours after their
+# restore points; the creation time is the oldest restore point's, 2026-10-26 01:02
+$global:RPs["a3"] = @("2026-10-26 01:00", "2026-10-27 01:00" | ForEach-Object {
+    $p = rpoint "sol01" ([datetime]$_).AddHours(3).ToString("yyyy-MM-dd HH:mm") 6; $p.CreationTime = ([datetime]$_).AddMinutes(2); $p })
 # A backup exported from a restore point (IsExported): the console's Exported type
 $global:RPs["bexp"] = @((rpoint "app01" "2026-10-08 22:10" 18))
 function ahvfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); BackupId = (gid "bj4c"); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
@@ -356,6 +357,8 @@ function Get-VBRBackup {
         GetDbSqlOibs = { $global:SqlLogOibs } }
     New-Obj @{ Id = (gid "bagent"); JobId = (gid "a1"); Name = "Agent-Windows"; JobType = "EpAgentBackup"; Platform = "EEndPoint"
         TypeToString = "Windows Agent Backup"; RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-26 20:00" }
+    New-Obj @{ Id = (gid "bunix"); JobId = (gid "a3"); Name = "Agent-Unix"; JobType = "EpAgentPolicy"; Platform = "ESolarisPhysical"
+        TypeToString = "Unix Agent Policy"; RepositoryId = (gid "r1"); CreationTime = [datetime]"2026-10-26 04:00" }
     # A PostgreSQL log backup of VMware-Dev without any log point: not shown, as in the console
     New-Obj @{ Id = (gid "bpglog"); JobId = (gid "pglogjob"); Name = "VMware-Dev PostgreSQL Log Backup"; JobType = "PostgreSqlLogBackup"
         Platform = "EVmware"; TypeToString = "VMware PostgreSQL Log Backup"; RepositoryId = (gid "r1") } @{ GetAllChildrenStorages = { @(pfile "2026-10-27 23:00" 0) }

@@ -92,9 +92,8 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   backups: `Get-VBRBackup` does not return them.
 - Cloud Director backups show VM names with a suffix (`DC-01-ZDsW`) and count each VM's restore points
   from the vApp's, so they can differ from the console.
-- A backup's creation time is its oldest backup file, or its oldest restore point when that is earlier (a Unix agent
-  writes its files in its own time zone; for plug-in platform backups always the oldest restore point, as the
-  console), as `CreationTime` can be the date of a VBR upgrade; for a copied or imported backup the console shows a
+- A backup's creation time is its oldest backup file (for Unix agent backups, which write their files in the agent's
+  time zone, and plug-in platform backups the oldest restore point, as the console), as `CreationTime` can be the date of a VBR upgrade; for a copied or imported backup the console shows a
   later date.
 - No last run (and so no last result) for Entra ID tenant backups: VBR v13.1 has no Entra ID session cmdlet.
 - Entra ID tenant backup jobs have no enabled / disabled state (only `EnableSchedule`), so they always show
@@ -191,8 +190,9 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 ### Fixed
 
 - PowerShell: the creation time of a Unix agent backup was hours late on a server in another time zone: the agent
-  writes its backup files in its own time zone. It is now the oldest restore point when that is earlier than the
-  oldest file, as the console and Python show.
+  writes its backup files in its own time zone. For Unix agent backups it is now the oldest restore point, as the
+  console and Python show (other backups keep the oldest file: a backup copy's restore points keep their source's
+  times, days before the copy).
 
 - Python: repositories whose capacity REST gives as -1 (Veeam Data Cloud Vault and other cloud repositories) showed
   "-1 GB" and an empty usage bar. Their capacity and free space are left out now, as the console shows N/A.

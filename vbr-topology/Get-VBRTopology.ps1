@@ -1156,15 +1156,16 @@ $vmsByBackup = [ordered]@{}   # backup id -> object key -> @{ Name; Points; Firs
 $fmtTime = { param($t) if ($t) { ([datetime]$t).ToString("yyyy-MM-dd HH:mm", [Globalization.CultureInfo]::InvariantCulture) } else { $null } }
 function Add-BackupPoint($Vms, [string]$Key, [string]$Vm, [string]$PointId, $Time, $File, [bool]$Counted = $true) {
     if (-not $Key) { $Key = $Vm }
-    if (-not $Vms.Contains($Key)) { $Vms[$Key] = @{ Name = $Vm; Points = @{}; First = $null; Last = $null; Files = @{} } }
+    if (-not $Vms.Contains($Key)) { $Vms[$Key] = @{ Name = $Vm; Points = @{}; First = $null; PointFirst = $null; Last = $null; Files = @{} } }
     $v = $Vms[$Key]
     $ptId = $(if ($PointId) { $PointId } else { [guid]::NewGuid().ToString() })
     # A corrupted point is not counted (as the console), but its time and file still are
     if ($Counted) { $v.Points[$ptId] = $true }
     if ($Time -and (-not $v.Last -or $Time -gt $v.Last)) { $v.Last = $Time }
-    # First: the oldest backup file, as the console's creation time, or the restore point when that is earlier: a file
-    # written by a Unix agent carries the agent's time zone (hours after its restore point on a server east of it)
-    $ft = Get-Prop $File @("CreationTime"); if (-not $ft -or ($Time -and $Time -lt $ft)) { $ft = $Time }
+    # First: the oldest backup file, as the console's creation time (the restore point's time if no file). PointFirst:
+    # the oldest restore point, used for Unix agent backups, whose files carry the agent's time zone
+    $ft = Get-Prop $File @("CreationTime"); if (-not $ft) { $ft = $Time }
+    if ($Time -and (-not $v.PointFirst -or $Time -lt $v.PointFirst)) { $v.PointFirst = $Time }
     if ($ft -and (-not $v.First -or $ft -lt $v.First)) { $v.First = $ft }
     $fid = "$(Get-Prop $File @('Id'))"
     if ($fid) { try { $v.Files[$fid] = [int64]$File.Stats.BackupSize } catch { } }
@@ -1338,9 +1339,12 @@ foreach ($k in $vmsByBackup.Keys) {
                 elseif ("$($b.TypeToString)" -match '^(\w+) Agent (Backup|Policy)$') { $Matches[1] }
                 elseif ("$($b.JobType)" -match "Copy|BackupSync") { "Image-level" } else { "Plug-in" })
     }
-    # Created: the oldest backup file (or earlier restore point), as the console shows it (CreationTime can be the date
-    # of an upgrade)
-    $first = $null; foreach ($v in $vms.Values) { if ($v.First -and -not $v.Log -and (-not $first -or $v.First -lt $first)) { $first = $v.First } }
+    # Created: the oldest backup file, as the console shows it (CreationTime can be the date of an upgrade). A Unix agent
+    # writes its files in its own time zone (hours off on a server in another one): its oldest restore point instead.
+    # Not for other backups: a backup copy's restore points keep their source's times, days before the copy
+    $useFirst = $(if ($pf -eq "Unix") { "PointFirst" } else { "First" })
+    $first = $null; foreach ($v in $vms.Values) { $t = $v[$useFirst]; if (-not $t) { $t = $v.First }
+        if ($t -and -not $v.Log -and (-not $first -or $t -lt $first)) { $first = $t } }
     if (-not $first) { $first = Get-Prop $b @("CreationTime") }
     $row = [ordered]@{ name = "$($b.Name)"; job = $nameById[$jid]; created = (& $fmtTime $first); repository = $repo
         platform = $(if ($pf) { $pf } else { $null }) }
