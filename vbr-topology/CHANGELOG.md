@@ -45,8 +45,8 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - As in the VBR console, a job shows no last result without a last run time, except a policy-type backup copy job
   (immediate copy) that has not run as itself, such as a disabled one: the console can show its last session's result
   without a time (seen on one VBR; on another the console showed the time). Python follows the job state in
-  `/jobs/states`, which matched the console on both. PowerShell leaves the time empty when `LatestRunLocal` is empty,
-  which is wrong when the console shows a time. Agent policies the agent manages itself show N/A. REST lists such a
+  `/jobs/states`, which matched the console on both. PowerShell shows its last session's time (`FindLastSession()`),
+  as the console did on the second VBR: no session property tells the two cases apart. Agent policies the agent manages itself show N/A. REST lists such a
   job's sessions only under its worker jobs (`<job>\<source> (Incremental)`), not its own session.
 - The web console of VBR v13 shows some things differently from the Windows console, which both collectors follow: a
   job without a last run time can show a result ("— / Success"); some type and platform names differ (`SAP HANA
@@ -92,7 +92,8 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   backups: `Get-VBRBackup` does not return them.
 - Cloud Director backups show VM names with a suffix (`DC-01-ZDsW`) and count each VM's restore points
   from the vApp's, so they can differ from the console.
-- A backup's creation time is its oldest backup file (for plug-in platform backups its oldest restore point, as the
+- A backup's creation time is its oldest backup file, or its oldest restore point when that is earlier (a Unix agent
+  writes its files in its own time zone; for plug-in platform backups always the oldest restore point, as the
   console), as `CreationTime` can be the date of a VBR upgrade; for a copied or imported backup the console shows a
   later date.
 - No last run (and so no last result) for Entra ID tenant backups: VBR v13.1 has no Entra ID session cmdlet.
@@ -181,7 +182,17 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 ## Unreleased
 
+### Changed
+
+- PowerShell: a policy-type backup copy job (immediate copy) shows its last session's time again. v1.14.0 left it
+  empty when `LatestRunLocal` was empty, which matched the console on one VBR but not on another, where the console
+  showed the time; no session property tells the two apart. Python follows `/jobs/states`, which matched both.
+
 ### Fixed
+
+- PowerShell: the creation time of a Unix agent backup was hours late on a server in another time zone: the agent
+  writes its backup files in its own time zone. It is now the oldest restore point when that is earlier than the
+  oldest file, as the console and Python show.
 
 - Python: repositories whose capacity REST gives as -1 (Veeam Data Cloud Vault and other cloud repositories) showed
   "-1 GB" and an empty usage bar. Their capacity and free space are left out now, as the console shows N/A.

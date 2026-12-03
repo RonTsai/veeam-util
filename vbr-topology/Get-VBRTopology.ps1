@@ -1162,8 +1162,9 @@ function Add-BackupPoint($Vms, [string]$Key, [string]$Vm, [string]$PointId, $Tim
     # A corrupted point is not counted (as the console), but its time and file still are
     if ($Counted) { $v.Points[$ptId] = $true }
     if ($Time -and (-not $v.Last -or $Time -gt $v.Last)) { $v.Last = $Time }
-    # First: the oldest backup file, as the console's creation time (the restore point's time if no file)
-    $ft = Get-Prop $File @("CreationTime"); if (-not $ft) { $ft = $Time }
+    # First: the oldest backup file, as the console's creation time, or the restore point when that is earlier: a file
+    # written by a Unix agent carries the agent's time zone (hours after its restore point on a server east of it)
+    $ft = Get-Prop $File @("CreationTime"); if (-not $ft -or ($Time -and $Time -lt $ft)) { $ft = $Time }
     if ($ft -and (-not $v.First -or $ft -lt $v.First)) { $v.First = $ft }
     $fid = "$(Get-Prop $File @('Id'))"
     if ($fid) { try { $v.Files[$fid] = [int64]$File.Stats.BackupSize } catch { } }
@@ -1337,7 +1338,8 @@ foreach ($k in $vmsByBackup.Keys) {
                 elseif ("$($b.TypeToString)" -match '^(\w+) Agent (Backup|Policy)$') { $Matches[1] }
                 elseif ("$($b.JobType)" -match "Copy|BackupSync") { "Image-level" } else { "Plug-in" })
     }
-    # Created: the oldest backup file, as the console shows it (CreationTime can be the date of an upgrade)
+    # Created: the oldest backup file (or earlier restore point), as the console shows it (CreationTime can be the date
+    # of an upgrade)
     $first = $null; foreach ($v in $vms.Values) { if ($v.First -and -not $v.Log -and (-not $first -or $v.First -lt $first)) { $first = $v.First } }
     if (-not $first) { $first = Get-Prop $b @("CreationTime") }
     $row = [ordered]@{ name = "$($b.Name)"; job = $nameById[$jid]; created = (& $fmtTime $first); repository = $repo
@@ -1399,18 +1401,7 @@ function Add-LastSession([string]$JobId, $Time, $Result, $State = "") {
 }
 foreach ($j in $jobs) {
     if (-not $j) { continue }
-    try {
-        $s = $j.FindLastSession()
-        if (-not $s) { continue }
-        # A policy-type backup copy job (immediate copy) that has not run as itself (LatestRunLocal empty, as for a
-        # disabled one): the console shows no last run, only the result of its last session
-        $lr = Get-Prop $j @("LatestRunLocal")
-        if ("$($j.JobType)" -eq "SimpleBackupCopyPolicy" -and (-not $lr -or ($lr -is [datetime] -and $lr.Year -le 1))) {
-            $lastByJob[(Get-IdStr $j)] = @{ Time = $null; Result = "$(Get-Prop $s @('Result'))"; State = "$(Get-Prop $s @('State'))" }
-        } else {
-            Add-LastSession (Get-IdStr $j) (Get-Prop $s @("CreationTime")) (Get-Prop $s @("Result")) (Get-Prop $s @("State"))
-        }
-    } catch { }
+    try { $s = $j.FindLastSession(); if ($s) { Add-LastSession (Get-IdStr $j) (Get-Prop $s @("CreationTime")) (Get-Prop $s @("Result")) (Get-Prop $s @("State")) } } catch { }
 }
 # Plug-in jobs the plug-in manages carry their last run; one that never ran says Success without a run time,
 # which Add-LastSession leaves out (blank, as in the console). While one runs, LastRun is empty (set to the end
@@ -1455,8 +1446,7 @@ if (Get-Command Get-VBRSession -ErrorAction SilentlyContinue) {
 foreach ($r in $JobRows) {
     $jid = $(if ($r.type -eq "Configuration Backup") { "cfg" } else { "$($idByName[$r.name])" })
     $ls = $lastByJob[$jid]
-    # As in the console: N/A for policies the agent manages itself; a policy-type copy job can have a result without
-    # a run time
+    # As in the console: no result without a run time, and N/A for policies the agent manages itself
     $r["lastRun"] = $(if ($ls -and $ls.Time) { & $fmtTime $ls.Time } else { $null })
     $running = $ls -and $ls.State -and $ls.State -notmatch '^(Stopped|Idle|None)$'
     $r["lastResult"] = $(if ($r.type -match "Agent Policy$") { "N/A" } elseif ($running) { "Running" }

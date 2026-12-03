@@ -145,9 +145,6 @@ gfs $J10 $false 1 1 1
 function lastsess($job, $time, $result) {
     $job | Add-Member -Force -MemberType ScriptMethod -Name FindLastSession -Value ([scriptblock]::Create("[pscustomobject]@{ CreationTime = [datetime]'$time'; Result = '$result' }"))
 }
-# ABR-to-Repo01 (an immediate, policy-type copy job) has not run as itself: LatestRunLocal is empty, so the report shows
-# its last session's result without a time, as the console does
-lastsess $J10 "2026-10-09 02:33" "Success"; $J10 | Add-Member -Force LatestRunLocal ([datetime]::MinValue)
 lastsess $J1 "2026-10-27 22:00" "Success"; lastsess $J2 "2026-10-27 23:00" "Warning"; lastsess $J3 "2026-10-27 21:00" "Failed"; lastsess $J4 "2026-10-27 01:00" "Success"
 function Get-VBRComputerBackupJobSession {
     [pscustomobject]@{ JobId = (gid "a1"); CreationTime = [datetime]"2026-10-27 20:00"; Result = "Success"; State = "Stopped" }
@@ -322,7 +319,10 @@ function agentpoint($time, $gb, $corrupted = $false) {
 }
 # The newest point is corrupted: not counted, as in the console, but its time and file are
 $global:RPs["a1"] = @((agentpoint "2026-10-26 20:00" 60), (agentpoint "2026-10-27 20:00" 4), (agentpoint "2026-10-28 20:00" 1 $true))
-$global:RPs["bimp"] = @((rpoint "legacy01" "2026-03-02 22:00" 25), (rpoint "legacy01" "2026-03-03 22:00" 2))
+# Legacy-VMs: its first file carries the writer's time zone, 3 hours after its restore point (as a Unix agent's file on a
+# server west of it): the creation time is the restore point's, 2026-03-02 22:02
+$legacyFirst = rpoint "legacy01" "2026-03-03 01:00" 25; $legacyFirst.CreationTime = [datetime]"2026-03-02 22:02"
+$global:RPs["bimp"] = @($legacyFirst, (rpoint "legacy01" "2026-03-03 22:00" 2))
 # A backup exported from a restore point (IsExported): the console's Exported type
 $global:RPs["bexp"] = @((rpoint "app01" "2026-10-08 22:10" 18))
 function ahvfile($time, $gb) { [pscustomobject]@{ Id = [guid]::NewGuid(); BackupId = (gid "bj4c"); CreationTime = [datetime]$time; Stats = [pscustomobject]@{ BackupSize = [int64]$gb * 1GB } } }
