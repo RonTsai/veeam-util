@@ -88,8 +88,10 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   leaves that detail empty instead of stopping the scan.
 - A PowerShell window that is already connected to a VBR server keeps that session: `-Server` is ignored.
   Open a new window to scan another server.
-- The Backups table has no storage-snapshot backups and no file share, object storage or Entra ID
-  backups: `Get-VBRBackup` does not return them.
+- The Backups table has no storage-snapshot backups (`Get-VBRBackup` does not return them). File share, object
+  storage and Entra ID log backups come from `Get-VBRUnstructuredBackup`, which gives no repository and no size: the
+  repository comes from the backup's job, so a backup without a job (imported, exported) shows none, and none of them
+  is marked imported or exported.
 - Cloud Director backups show VM names with a suffix (`DC-01-ZDsW`) and count each VM's restore points
   from the vApp's, so they can differ from the console.
 - A backup's creation time is its oldest backup file (for Unix agent backups, which write their files in the agent's
@@ -180,6 +182,12 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
 ## Unreleased
+
+### Added
+
+- PowerShell: file share, object storage and Entra ID log backups in the Backups table (`Get-VBRUnstructuredBackup`,
+  `Get-VBRUnstructuredBackupRestorePoint`), as Python lists them: one object per share, bucket or tenant with its
+  restore points and last backup, the oldest restore point as creation time, and the job's repository.
 
 ### Changed
 

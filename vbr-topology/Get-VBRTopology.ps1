@@ -1387,6 +1387,41 @@ foreach ($k in $vmsByBackup.Keys) {
     }
     $BackupRows.Add($row)
 }
+# File share, object storage and Entra ID log backups: Get-VBRUnstructuredBackup (Get-VBRBackup does not return them).
+# Each share, bucket or tenant of their restore points is an object. The creation time is the oldest restore point, as
+# the console (the backup's CreationTime can be months off). The cmdlet gives no repository and no size: the
+# repository comes from the backup's job, so a backup without a job (imported, exported) has none, and no state
+if (Get-Command Get-VBRUnstructuredBackup -ErrorAction SilentlyContinue) {
+    $unstructured = Invoke-Safe "Get-VBRUnstructuredBackup" { Get-VBRUnstructuredBackup -WarningAction SilentlyContinue }
+    foreach ($b in @($unstructured)) {
+        if (-not $b) { continue }
+        $rps = @(); try { $rps = @(Get-VBRUnstructuredBackupRestorePoint -Backup $b -WarningAction SilentlyContinue | Where-Object { $_ }) } catch { }
+        if (-not $rps.Count) { continue }   # as the console: a backup without restore points is not listed
+        $jid = "$(Get-Prop $b @('JobId'))"
+        if (-not $nameById[$jid] -and $idByName["$($b.Name)"]) { $jid = $idByName["$($b.Name)"] }
+        $rn = $nasRepo[$jid]
+        $objs = [ordered]@{}
+        foreach ($p in $rps) {
+            $sn = "$(Get-Prop $p @('ServerName', 'NASServerName'))"; if (-not $sn) { $sn = "$($b.Name)" }
+            $t = Get-Prop $p @("CreationTime")
+            if (-not $objs.Contains($sn)) { $objs[$sn] = @{ N = 0; First = $null; Last = $null } }
+            $o = $objs[$sn]; $o.N++
+            if ($t -and (-not $o.First -or $t -lt $o.First)) { $o.First = $t }
+            if ($t -and (-not $o.Last -or $t -gt $o.Last)) { $o.Last = $t }
+        }
+        $first = $null; $last = $null; $max = 0
+        foreach ($o in $objs.Values) {
+            if ($o.First -and (-not $first -or $o.First -lt $first)) { $first = $o.First }
+            if ($o.Last -and (-not $last -or $o.Last -gt $last)) { $last = $o.Last }
+            if ($o.N -gt $max) { $max = $o.N }
+        }
+        $BackupRows.Add([ordered]@{ name = "$($b.Name)"; job = $nameById[$jid]; created = (& $fmtTime $first)
+            repository = $(if ($rn -and (Test-Node "$rn")) { $Nodes["$rn"].name } else { $null }); platform = "Unstructured data"
+            restorePoints = $max; lastBackup = (& $fmtTime $last)
+            objects = @($objs.Keys | Sort-Object { "$_".ToLower() } | ForEach-Object {
+                [ordered]@{ name = $_; restorePoints = $objs[$_].N; lastBackup = (& $fmtTime $objs[$_].Last) } }) })
+    }
+}
 # Sorted by name, as the console; plug-in backups under their application, which sorts by its name
 $BackupRows = @($BackupRows | Sort-Object { "$(if ($_.group) { $_.group } else { $_.name })".ToLower() }, { "$($_.name)".ToLower() }, { "$($_.repository)" })
 

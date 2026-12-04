@@ -246,6 +246,18 @@ function Get-VBRNASBackupJob {
 }
 # v13 Get-VBRUnstructuredBackupJob also returns Entra ID audit log backups and file backup copies
 function Get-VBRUnstructuredBackupJob { Get-VBRNASBackupJob; Get-VBREntraIDLogsBackupJob; Get-VBRNASBackupCopyJob }
+# File share / Entra ID log backups (Get-VBRBackup does not return them): only Id, Name, JobId, CreationTime and a few
+# more, as on v13.2; their restore points name the share or tenant (ServerName). NAS-Shares has a job (its repository
+# comes from it); the tenant log backup has none (imported), so no repository. CreationTime is not the console's time
+function Get-VBRUnstructuredBackup {
+    [pscustomobject]@{ Id = (gid "bnas"); Name = "NAS-Shares"; JobId = (gid "n1"); CreationTime = [datetime]"2026-07-01 09:00"; IsEncrypted = $false }
+    [pscustomobject]@{ Id = (gid "bentra"); Name = "Entra ID Log Backup"; JobId = [guid]::Empty; CreationTime = [datetime]"2026-09-18 02:00"; IsEncrypted = $false }
+}
+function Get-VBRUnstructuredBackupRestorePoint($Backup) {
+    $pt = { param($srv, $t) [pscustomobject]@{ Id = [guid]::NewGuid(); ServerName = $srv; BackupId = $Backup.Id; CreationTime = [datetime]$t; IsComplete = $true } }
+    if ($Backup.Id -eq (gid "bnas")) { & $pt "\\fs01\projects" "2026-10-26 19:00"; & $pt "\\fs01\projects" "2026-10-27 19:00"; & $pt "\\fs01\home" "2026-10-27 19:05" }
+    if ($Backup.Id -eq (gid "bentra")) { & $pt "corp.onmicrosoft.com" "2026-07-31 05:56" }
+}
 function Get-VBREntraIDLogsBackupJob { New-Obj @{ Id = (gid "e2"); Name = "EntraID-AuditLogs"; JobEnabled = $true; ShortTermBackupRepository = $global:R1
     ShortTermRetentionPeriod = 28; ShortTermRetentionType = "Daily"; StorageOptions = [pscustomobject]@{ EncryptionEnabled = $false }
     BackupObject = [pscustomobject]@{ Tenant = [pscustomobject]@{ Name = "corp.onmicrosoft.com" } } } }
