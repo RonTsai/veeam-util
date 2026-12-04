@@ -401,8 +401,8 @@ time, restore points, last backup and size on disk. Click a backup to see the sa
 backed up as two objects, for example after it was registered again, has two rows, as in the console).
 Transaction log backups (SQL Server, PostgreSQL) are one more object of their backup, with their size and newest
 log file; PowerShell also counts their restore points as the console does (one per database and log backup).
-File share, object storage and Entra ID log backups have one object per share, bucket or tenant (PowerShell gives them
-no repository when they have no job, and no size).
+File share, object storage and Entra ID log backups have one object per share, bucket or tenant (no size in
+PowerShell).
 Orphaned, imported and exported backups come last, each under its own heading in the console's order: Disk (Orphaned)
 (application plug-in backups whose job was deleted), Disk (Imported) (backups imported from another backup server) and
 Exported (PowerShell only for the last two: the REST API does not tell them apart).

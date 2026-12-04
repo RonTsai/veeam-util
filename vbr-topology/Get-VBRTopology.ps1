@@ -1389,8 +1389,9 @@ foreach ($k in $vmsByBackup.Keys) {
 }
 # File share, object storage and Entra ID log backups: Get-VBRUnstructuredBackup (Get-VBRBackup does not return them).
 # Each share, bucket or tenant of their restore points is an object. The creation time is the oldest restore point, as
-# the console (the backup's CreationTime can be months off). The cmdlet gives no repository and no size: the
-# repository comes from the backup's job, so a backup without a job (imported, exported) has none, and no state
+# the console (the backup's CreationTime can be months off). The cmdlet gives no repository, size or state: the core
+# backup of the same Id ([Veeam.Backup.Core.CBackup]::Get, not supported by Veeam) has RepositoryId, IsImported and
+# IsExported (its storages are empty, so still no size); without it, the repository of the backup's job
 if (Get-Command Get-VBRUnstructuredBackup -ErrorAction SilentlyContinue) {
     $unstructured = Invoke-Safe "Get-VBRUnstructuredBackup" { Get-VBRUnstructuredBackup -WarningAction SilentlyContinue }
     foreach ($b in @($unstructured)) {
@@ -1399,7 +1400,14 @@ if (Get-Command Get-VBRUnstructuredBackup -ErrorAction SilentlyContinue) {
         if (-not $rps.Count) { continue }   # as the console: a backup without restore points is not listed
         $jid = "$(Get-Prop $b @('JobId'))"
         if (-not $nameById[$jid] -and $idByName["$($b.Name)"]) { $jid = $idByName["$($b.Name)"] }
-        $rn = $nasRepo[$jid]
+        $rn = $nasRepo[$jid]; $core = $null
+        try { $core = [Veeam.Backup.Core.CBackup]::Get([guid]"$($b.Id)") } catch { }
+        $repoName = $null
+        if ($core) {
+            $cr = "$(Get-Prop $core @('RepositoryId'))"
+            if ((Test-Node $cr)) { $repoName = $Nodes[$cr].name } else { try { $repoName = "$($core.GetRepository().Name)" } catch { } }
+        }
+        if (-not $repoName -and $rn -and (Test-Node "$rn")) { $repoName = $Nodes["$rn"].name }
         $objs = [ordered]@{}
         foreach ($p in $rps) {
             $sn = "$(Get-Prop $p @('ServerName', 'NASServerName'))"; if (-not $sn) { $sn = "$($b.Name)" }
@@ -1415,11 +1423,14 @@ if (Get-Command Get-VBRUnstructuredBackup -ErrorAction SilentlyContinue) {
             if ($o.Last -and (-not $last -or $o.Last -gt $last)) { $last = $o.Last }
             if ($o.N -gt $max) { $max = $o.N }
         }
-        $BackupRows.Add([ordered]@{ name = "$($b.Name)"; job = $nameById[$jid]; created = (& $fmtTime $first)
-            repository = $(if ($rn -and (Test-Node "$rn")) { $Nodes["$rn"].name } else { $null }); platform = "Unstructured data"
+        $row = [ordered]@{ name = "$($b.Name)"; job = $nameById[$jid]; created = (& $fmtTime $first)
+            repository = $(if ($repoName) { $repoName } else { $null }); platform = "Unstructured data"
             restorePoints = $max; lastBackup = (& $fmtTime $last)
             objects = @($objs.Keys | Sort-Object { "$_".ToLower() } | ForEach-Object {
-                [ordered]@{ name = $_; restorePoints = $objs[$_].N; lastBackup = (& $fmtTime $objs[$_].Last) } }) })
+                [ordered]@{ name = $_; restorePoints = $objs[$_].N; lastBackup = (& $fmtTime $objs[$_].Last) } }) }
+        if ((Get-Prop $core @("IsImported")) -eq $true) { $row["state"] = "imported" }
+        elseif ((Get-Prop $core @("IsExported")) -eq $true) { $row["state"] = "exported" }
+        $BackupRows.Add($row)
     }
 }
 # Sorted by name, as the console; plug-in backups under their application, which sorts by its name

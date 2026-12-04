@@ -248,11 +248,25 @@ function Get-VBRNASBackupJob {
 function Get-VBRUnstructuredBackupJob { Get-VBRNASBackupJob; Get-VBREntraIDLogsBackupJob; Get-VBRNASBackupCopyJob }
 # File share / Entra ID log backups (Get-VBRBackup does not return them): only Id, Name, JobId, CreationTime and a few
 # more, as on v13.2; their restore points name the share or tenant (ServerName). NAS-Shares has a job (its repository
-# comes from it); the tenant log backup has none (imported), so no repository. CreationTime is not the console's time
+# comes from it); the tenant log backup has none (imported: its repository comes from CBackup::Get below).
+# CreationTime is not the console's time
 function Get-VBRUnstructuredBackup {
     [pscustomobject]@{ Id = (gid "bnas"); Name = "NAS-Shares"; JobId = (gid "n1"); CreationTime = [datetime]"2026-07-01 09:00"; IsEncrypted = $false }
     [pscustomobject]@{ Id = (gid "bentra"); Name = "Entra ID Log Backup"; JobId = [guid]::Empty; CreationTime = [datetime]"2026-09-18 02:00"; IsEncrypted = $false }
 }
+# The core backup of the same Id ([Veeam.Backup.Core.CBackup]::Get) holds the repository and the imported / exported
+# flags: the Entra ID log backup without a job is imported, on Repo01-ReFS
+if (-not ('Veeam.Backup.Core.CBackup' -as [type])) {
+    Add-Type -TypeDefinition @"
+namespace Veeam.Backup.Core {
+    public class CBackup {
+        public static System.Collections.Generic.Dictionary<System.Guid, object> Store = new System.Collections.Generic.Dictionary<System.Guid, object>();
+        public static object Get(System.Guid id) { object b; return Store.TryGetValue(id, out b) ? b : null; }
+    }
+}
+"@
+}
+[Veeam.Backup.Core.CBackup]::Store[(gid "bentra")] = [pscustomobject]@{ Id = (gid "bentra"); RepositoryId = (gid "r1"); IsImported = $true; IsExported = $false }
 function Get-VBRUnstructuredBackupRestorePoint($Backup) {
     $pt = { param($srv, $t) [pscustomobject]@{ Id = [guid]::NewGuid(); ServerName = $srv; BackupId = $Backup.Id; CreationTime = [datetime]$t; IsComplete = $true } }
     if ($Backup.Id -eq (gid "bnas")) { & $pt "\\fs01\projects" "2026-10-26 19:00"; & $pt "\\fs01\projects" "2026-10-27 19:00"; & $pt "\\fs01\home" "2026-10-27 19:05" }

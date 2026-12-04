@@ -83,15 +83,15 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   type), `Info.Info` (vCenter / ESXi versions), `GetStorage()` (size of a restore point's backup file),
   `FindChildBackups()` / `GetAllChildrenStorages()` / `GetObjectOibsAll()` (restore points, corrupted points and
   creation time of plug-in platform backups), `GetJob()` /
-  `GetParentJob()` (retention of application plug-in jobs) and
+  `GetParentJob()` (retention of application plug-in jobs), `[Veeam.Backup.Core.CBackup]::Get()` (repository and state
+  of file share, object storage and Entra ID log backups) and
   `FindLastSession()` (a job's last run and result). Each call is wrapped, so a change in a VBR update
   leaves that detail empty instead of stopping the scan.
 - A PowerShell window that is already connected to a VBR server keeps that session: `-Server` is ignored.
   Open a new window to scan another server.
 - The Backups table has no storage-snapshot backups (`Get-VBRBackup` does not return them). File share, object
-  storage and Entra ID log backups come from `Get-VBRUnstructuredBackup`, which gives no repository and no size: the
-  repository comes from the backup's job, so a backup without a job (imported, exported) shows none, and none of them
-  is marked imported or exported.
+  storage and Entra ID log backups come from `Get-VBRUnstructuredBackup` and show no size (neither it nor the core
+  backup gives one).
 - Cloud Director backups show VM names with a suffix (`DC-01-ZDsW`) and count each VM's restore points
   from the vApp's, so they can differ from the console.
 - A backup's creation time is its oldest backup file (for Unix agent backups, which write their files in the agent's
@@ -187,7 +187,8 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 - PowerShell: file share, object storage and Entra ID log backups in the Backups table (`Get-VBRUnstructuredBackup`,
   `Get-VBRUnstructuredBackupRestorePoint`), as Python lists them: one object per share, bucket or tenant with its
-  restore points and last backup, the oldest restore point as creation time, and the job's repository.
+  restore points and last backup, the oldest restore point as creation time, and their repository and imported /
+  exported state from the core backup of the same Id (`[Veeam.Backup.Core.CBackup]::Get`, else the job's repository).
 
 ### Changed
 
