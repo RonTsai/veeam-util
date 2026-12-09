@@ -290,8 +290,8 @@ function Get-VBRCDPPolicy {
         Server = $H.esx2; MetadataRepository = $global:R1 }
 }
 function Get-VBRvCDReplicaJob { }
-# Application plug-in jobs: one VBR manages (Microsoft SQL Server availability group), one the SAP backint plug-in
-# manages; its newest session is Idle (the console: status Idle, no last result)
+# Application plug-in jobs: one VBR manages (Microsoft SQL Server availability group) with its per-server job, one the
+# SAP backint plug-in manages; its newest session is Idle (the console: status Idle, no last result)
 function Get-VBRApplicationBackupJob {
     New-Obj @{ Id = (gid "app1"); Name = "SQL-AG-Plugin"; ApplicationType = "MSSQL"; BackupObject = "AG01"; BackupRepository = $global:R1
         RetentionPolicy = 7; ScheduleEnabled = $true }
@@ -299,6 +299,9 @@ function Get-VBRApplicationBackupJob {
 function Get-VBRPluginJob {
     New-Obj @{ Id = (gid "plug1"); Name = "sap01 SAP backint backup (Repo01-ReFS)"; PluginType = "SAP"; Type = "Backup"
         LastRun = [datetime]"2026-10-27 20:15"; LastResult = "Success"; LastState = "Stopped"; TargetRepositoryId = (gid "r1"); IsEnabled = $true }
+    # The per-server job VBR creates for the SQL-AG-Plugin policy: no retention or encryption of its own (n/a, policyChild)
+    New-Obj @{ Id = (gid "plugchild"); Name = "SQL-AG-Plugin\sqlnode01 Microsoft SQL backup (Repo01-ReFS)"; PluginType = "MSSQLPlugin"; Type = "Backup"
+        LastRun = [datetime]"2026-10-27 21:00"; LastResult = "Success"; LastState = "Stopped"; TargetRepositoryId = (gid "r1"); IsEnabled = $true }
 }
 function Get-VBRApplicationBackupJobSession {
     [pscustomobject]@{ JobId = (gid "app1"); CreationTime = [datetime]"2026-10-27 21:10"; Result = "None"; State = "Idle" }

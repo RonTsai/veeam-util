@@ -429,7 +429,7 @@ foreach ($p in $gpProxies) {
     $srv = Get-Prop $p @("Server"); $id = "gp:" + (Get-IdStr $p)
     $name = Get-Prop $p @("Server.Name", "Name")
     [void]$UsedHosts.Add((Get-IdStr $srv))
-    Add-Node $id "proxy" $name "General-purpose proxy" @("M") @{ Type = "GeneralPurposeProxy"; "Max tasks" = (Get-Prop $p @("ConcurrentTaskNumber", "MaxTasksCount")) } | Out-Null
+    Add-Node $id "proxy" $name "General-purpose proxy" @("M") @{ Type = "GeneralPurposeProxy"; Host = (Get-Prop $p @("Server.Name")); "Max tasks" = (Get-Prop $p @("ConcurrentTaskNumber", "MaxTasksCount")) } | Out-Null
     $proxyByType.GeneralPurposeProxy += $id
 }
 # CDP proxies (VMware CDP), named after their server as general-purpose proxies are
@@ -1504,6 +1504,7 @@ foreach ($r in $JobRows) {
 }
 
 # Cells PowerShell cannot fill: the report shows "n/a" with a footnote (texts: note_<code> in template.html I18N)
+$jobRowNames = @{}; foreach ($r in $JobRows) { $jobRowNames[$r.name] = $true }
 foreach ($r in $JobRows) {
     # File shares and buckets: the job settings hold no size
     foreach ($o in @($r.objects)) {
@@ -1519,6 +1520,10 @@ foreach ($r in $JobRows) {
         $na["lastRun"] = "configLastRun"; $na["lastResult"] = "configLastRun"
     } elseif ($r.type -eq "Entra ID Tenant Backup" -and -not $r.lastRun) {
         $na["lastRun"] = "entraLastRun"; $na["lastResult"] = "entraLastRun"
+    } elseif ($r.name -match '^(.+?)\\' -and $jobRowNames.ContainsKey($Matches[1])) {
+        # A per-server job of an application plug-in policy ("<policy>\<server> ..."): its settings are the policy's
+        if (-not $r.retention) { $na["retention"] = "policyChild" }
+        if ($null -eq $r.encrypted) { $na["encrypted"] = "policyChild" }
     }
     if ($na.Count) { $r["unavailable"] = $na }
 }

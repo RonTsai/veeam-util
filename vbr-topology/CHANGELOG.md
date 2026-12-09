@@ -189,6 +189,14 @@ Current as of v1.14.1 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   clusters, indented and joined to it by a line, instead of all vCenters first and then all clusters by name. The
   cluster title no longer needs the vCenter's name. Clusters whose vCenter is not in the report stay at the end, as
   before. Data flow lines are unchanged: the indented cards are narrower by the indent and keep their right edge.
+- PowerShell: the per-server jobs of an application plug-in policy (`<policy>\<server> ...`) show retention and
+  encryption as "n/a" with a note that they are set in the policy, instead of empty cells.
+
+### Fixed
+
+- The diagram's legend was cut off on the right when the report had few columns (seen on a VBR with four): the
+  diagram is now at least as wide as the legend.
+- PowerShell: general-purpose proxies had no Host detail, so their hover details showed no Hostname (Python had it).
 
 ## v1.14.1 (2026-12-09)
 
