@@ -181,6 +181,15 @@ Current as of v1.14.1 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
+## Unreleased
+
+### Changed
+
+- The VMware vSphere column shows the vCenter > cluster > ESXi host hierarchy: each vCenter is followed by its
+  clusters, indented and joined to it by a line, instead of all vCenters first and then all clusters by name. The
+  cluster title no longer needs the vCenter's name. Clusters whose vCenter is not in the report stay at the end, as
+  before. Data flow lines are unchanged: the indented cards are narrower by the indent and keep their right edge.
+
 ## v1.14.1 (2026-12-09)
 
 ### Added

@@ -291,6 +291,8 @@ const textW = s => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e80 ? 12.5 
 
 const HAS_PLACE = (MODEL.nodes || []).some(n => n.placement);
 const W = 220, H = HAS_PLACE ? 80 : 66, VGAP = 30, BUS_Y = 150, COL_TOP = BUS_Y + 70;
+// Indent of the clusters under their vCenter, and the x of the tree line that joins them (from the column x)
+const IND = 28, TREE_X = 10;
 const COLS = [
   { kinds:["agent"],                 title:"Veeam Agents" },
   { kinds:["hv_host"],               title:"Hyper-V" },
@@ -436,9 +438,22 @@ function render() {
     if (merged[k]) merged[k].jobs = [...new Set([...merged[k].jobs, ...l.jobs])]; else merged[k] = l;
   });
   const links = Object.values(merged).filter(l => byId[l.source] && byId[l.target] && (showInferred || l.kind !== "inferred"));
-  // Column order: vCenter first, then each cluster, then standalone hosts; an open SOBR keeps its tiers under it
-  const groupKey = n => n.kind !== "vi_host" || !Object.keys(clusters).length ? ""
-    : n.cluster ? "1" + n.cluster.name.toLowerCase() + "|" + n.cluster.vcenter : /^ESXi|^Source host/.test(n.sub) ? "2" : "0";
+  // vCenter -> its clusters -> their ESXi hosts: a cluster whose vCenter is in the column is drawn under it,
+  // indented and joined to it by a tree line (narrower by the indent, so links still leave from the same right edge)
+  const vcByName = {};
+  nodes.filter(n => n.kind === "vi_host" && /^vCenter/.test(n.sub || "")).forEach(n => vcByName[n.name.toLowerCase()] = n);
+  const vcOf = n => n.kind === "vi_host" && n.cluster ? vcByName[String(n.cluster.vcenter || "").toLowerCase()] : null;
+  nodes.forEach(n => { n.indent = !!vcOf(n); if (n.indent) n.w = W - IND; });
+  // Column order: each vCenter followed by its clusters, then clusters of a vCenter not in the column, then
+  // standalone hosts (other vSphere cards, such as Cloud Director, first); an open SOBR keeps its tiers under it
+  const groupKey = n => {
+    if (n.kind !== "vi_host" || !Object.keys(clusters).length) return "";
+    if (/^vCenter/.test(n.sub || "")) return "1" + n.name.toLowerCase() + "|0";
+    const vc = vcOf(n);
+    if (vc) return "1" + vc.name.toLowerCase() + "|1" + n.cluster.name.toLowerCase();
+    if (n.cluster) return "2" + n.cluster.name.toLowerCase() + "|" + n.cluster.vcenter;
+    return /^ESXi|^Source host/.test(n.sub) ? "3" : "0";
+  };
   const regroup = arr => {
     arr.sort((a, b) => groupKey(a).localeCompare(groupKey(b)));
     openSobr.forEach(id => {
@@ -489,11 +504,14 @@ function render() {
       const g = frameOf(n), pg = prev ? frameOf(prev) : "";
       if (prev) y = prev.y + H + (n.tierOf && g === pg ? 12 : VGAP);
       if (prev && g !== pg && fr) { fr.y2 = prev.y + H + 10; frames.push(fr); fr = null; y += 14; }
-      if (g && g !== pg) { fr = { key: g, node: n, x: c.x - 8, y1: y }; y += g.startsWith("cl:") ? 30 : 10; }
+      if (g && g !== pg) {
+        const ix = n.indent ? IND : 0;
+        fr = { key: g, node: n, x: c.x - 8 + ix, w: W + 16 - ix, vc: n.indent ? vcOf(n) : null, y1: y }; y += g.startsWith("cl:") ? 30 : 10;
+      }
       if (n.tierOf && (!prev || prev.tierOf?.tier !== n.tierOf.tier || prev.tierOf?.sobr !== n.tierOf.sobr)) {
         tierLabels.push({ x: c.x + 16, y: y + 9, text: n.tierOf.tier }); y += 18;
       }
-      n.x = c.x + (n.tierOf ? 16 : 0); n.y = y;
+      n.x = c.x + (n.tierOf ? 16 : n.indent ? IND : 0); n.y = y;
       prev = n;
     });
     if (fr) { fr.y2 = prev.y + H + 10; frames.push(fr); }
@@ -544,18 +562,25 @@ function render() {
   s += `<line class="bus" x1="20" y1="${BUS_Y}" x2="${totalW - 20}" y2="${BUS_Y}"/>`;
   s += `<path class="mgmt" d="M${vbr.x + 30} ${vbr.y + H} V${BUS_Y}"/><circle class="dot" cx="${vbr.x + 30}" cy="${BUS_Y}" r="5"/>`;
   cols.forEach(c => {
-    const sx = c.x - 14, last = c.nodes[c.nodes.length - 1];
+    const sx = c.x - 14, top = c.nodes.filter(n => !n.indent), last = top[top.length - 1] || c.nodes[c.nodes.length - 1];
     s += `<text class="gtitle" x="${c.x}" y="${BUS_Y + 28}">${esc(c.title.toUpperCase())} · ${c.nodes.length}</text>`;
     s += `<path class="mgmt" d="M${sx} ${BUS_Y} V${last.y + H / 2}"/><circle class="dot" cx="${sx}" cy="${BUS_Y}" r="5"/>`;
-    c.nodes.forEach(n => s += `<path class="mgmt" d="M${sx} ${n.y + H / 2} H${n.x}"/>`);
+    top.forEach(n => s += `<path class="mgmt" d="M${sx} ${n.y + H / 2} H${n.x}"/>`);
+    // Tree line: from a vCenter down to the title of each of its cluster frames
+    c.nodes.filter(n => vcByName[n.name.toLowerCase()] === n).forEach(vc => {
+      const fs = frames.filter(f => f.vc === vc);
+      if (!fs.length) return;
+      const tx = c.x + TREE_X, ys = fs.map(f => f.y1 + 15);
+      s += `<path class="mgmt" d="M${tx} ${vc.y + H} V${Math.max(...ys)}"/>` + ys.map(y => `<path class="mgmt" d="M${tx} ${y} H${c.x - 8 + IND}"/>`).join("");
+    });
   });
 
   frames.forEach(f => {
-    s += `<rect class="frame${f.key.startsWith("sb:") ? " sobr" : ""}" x="${f.x}" y="${f.y1}" width="${W + 16}" height="${f.y2 - f.y1}" rx="10"/>`;
+    s += `<rect class="frame${f.key.startsWith("sb:") ? " sobr" : ""}" x="${f.x}" y="${f.y1}" width="${f.w}" height="${f.y2 - f.y1}" rx="10"/>`;
     if (!f.key.startsWith("cl:")) return;
     const k = clusterKey(f.node), c = f.node.cluster, open = !collapsed.has(k);
-    const label = c.name + (vcCount > 1 ? ` (${c.vcenter.split(".")[0]})` : "") + (open ? " · " + (clusters[k].length > 1 ? t("nHosts", { n: clusters[k].length }) : t("nHost")) : "");
-    s += `<text class="ftitle" data-cl="${esc(k)}" x="${f.x + 12}" y="${f.y1 + 19}">${open ? "▾" : "▸"} ${esc(trunc(label, 30))}</text>`;
+    const label = c.name + (vcCount > 1 && !f.vc ? ` (${c.vcenter.split(".")[0]})` : "") + (open ? " · " + (clusters[k].length > 1 ? t("nHosts", { n: clusters[k].length }) : t("nHost")) : "");
+    s += `<text class="ftitle" data-cl="${esc(k)}" x="${f.x + 12}" y="${f.y1 + 19}">${open ? "▾" : "▸"} ${esc(trunc(label, Math.round(30 * f.w / (W + 16))))}</text>`;
   });
   tierLabels.forEach(l => s += `<text class="tierLbl" x="${l.x}" y="${l.y}">${esc(l.text.toUpperCase())}</text>`);
 
@@ -606,8 +631,8 @@ function render() {
     return `<g class="node${n.isCluster || hasTiers(n) ? " click" : ""}${unused ? " unused" : ""}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})">
       <rect class="card" width="${w}" height="${H}" rx="8"/>
       <g transform="translate(10,${(H - 40) / 2})">${icon(n.kind, n.sub)}</g>
-      <text class="name" x="58" y="${HAS_PLACE ? 22 : 27}">${esc(trunc(n.name, 21))}</text>
-      <text class="sub" x="58" y="${HAS_PLACE ? 38 : 44}">${esc(trunc(td(n.sub), 27))}</text>${place(n, w)}${usage}${badges}${toggle}</g>`;
+      <text class="name" x="58" y="${HAS_PLACE ? 22 : 27}">${esc(trunc(n.name, Math.round(21 * (w - 58) / (W - 58))))}</text>
+      <text class="sub" x="58" y="${HAS_PLACE ? 38 : 44}">${esc(trunc(td(n.sub), Math.round(27 * (w - 58) / (W - 58))))}</text>${place(n, w)}${usage}${badges}${toggle}</g>`;
   };
   s += drawNode(vbr);
   mgmt.forEach(n => s += `<path class="mgmt" d="M${n.x + 30} ${n.y + H} V${BUS_Y}"/><circle class="dot" cx="${n.x + 30}" cy="${BUS_Y}" r="5"/>` + drawNode(n));
