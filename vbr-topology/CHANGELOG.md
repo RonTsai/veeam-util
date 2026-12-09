@@ -195,6 +195,9 @@ Current as of v1.14.0 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - PowerShell: a policy-type backup copy job (immediate copy) shows its last session's time again. v1.14.0 left it
   empty when `LatestRunLocal` was empty, which matched the console on one VBR but not on another, where the console
   showed the time; no session property tells the two apart. Python follows `/jobs/states`, which matched both.
+- Hover details tell the three names of a component apart: "Hostname" (shown for the `Host` detail: the name the
+  server was added to VBR with, FQDN, short name or IP), "VM name" (the VM in vCenter or Hyper-V, a new detail) and
+  "Runs on" (now only the ESXi or Hyper-V host; it was "esx01 (VM: vbrpx01)"). "Host" read like the ESXi host.
 
 ### Fixed
 

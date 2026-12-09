@@ -2180,7 +2180,9 @@ def apply_placement(nodes, by_name, place_by, place_short, add_node, conn_host):
             add_node(hid, "vi_host", host, "ESXi · discovered via vCenter")
         n["placement"] = {"host": host, "vm": hit.get("vm"), "source": hit["source"], "platform": hit["platform"]}
         n["runsOn"] = hid
-        n["details"]["Runs on"] = f"{host} (VM: {hit.get('vm')})"
+        if hit.get("vm"):
+            n["details"]["VM name"] = hit["vm"]
+        n["details"]["Runs on"] = host
         n["details"]["Matched by"] = hit["source"]
         if pick_ips(hit.get("ips")):
             n["details"]["IP"] = f"{pick_ips(hit.get('ips'))} (VM guest)"

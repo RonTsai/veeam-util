@@ -201,7 +201,7 @@ const I18N = {
 };
 // Collector text -> Traditional Chinese (exact match, also applied per " · " segment)
 const DATA_ZH = {
-  "Runs on": "所在主機", "Matched by": "比對來源", "Extent hosts": "Extent 所在主機", "Connected as": "連線名稱",
+  "Runs on": "所在主機", "Hostname": "主機名稱", "VM name": "VM 名稱", "Matched by": "比對來源", "Extent hosts": "Extent 所在主機", "Connected as": "連線名稱",
   "Registered to this EM": "此 VBR 已註冊", "Registered backup servers": "已註冊的 backup server",
   "Source": "來源", "Verification": "驗證", "Yes": "是", "No": "否",
   "Unknown / physical": "未知 / 實體機", "Unknown": "未知",
@@ -284,6 +284,8 @@ function td(s) {
   const m = s.match(/^(.*) \((not in managed servers)\)$/);
   return m ? `${m[1]} (未在受管清單)` : s;
 }
+// Label of a details key: "Host" is the server name registered in VBR, not the ESXi host (that is "Runs on")
+const dk = k => td(k === "Host" ? "Hostname" : k);
 // Rough text width for laying out the legend (CJK glyphs are wider)
 const textW = s => [...s].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e80 ? 12.5 : 6.8), 0);
 
@@ -670,7 +672,7 @@ function wireHover(svg) {
       if (n.runsOn) rel.add(n.runsOn);
       svg.querySelectorAll(".node").forEach(o => o.classList.toggle("dim", !rel.has(o.dataset.id)));
       const rows = Object.entries(n.details || {}).filter(([k]) => !k.startsWith("_"))
-        .map(([k, v]) => `<tr><td>${esc(td(k))}</td><td>${esc(td(v))}</td></tr>`).join("");
+        .map(([k, v]) => `<tr><td>${esc(dk(k))}</td><td>${esc(td(v))}</td></tr>`).join("");
       const hosted = MODEL.nodes.filter(o => o.runsOn === n.id || alias[o.runsOn] === n.id);
       const hostedRow = hosted.length ? `<tr><td>${esc(t("hosted"))}</td><td>${hosted.map(o => esc(o.name)).join("<br>")}</td></tr>` : "";
       tip.innerHTML = `<b>${esc(n.name)}</b><br>${esc(td(n.sub))}${UNUSED.has(n.id) ? `<br><i>${esc(t("unusedTip"))}</i>` : ""}<table>${rows}${hostedRow}</table>`;
@@ -691,7 +693,7 @@ function tables() {
   const th = keys => "<tr>" + keys.map(k => `<th>${esc(t(k))}</th>`).join("") + "</tr>";
   document.getElementById("invTable").innerHTML = th(["thKind", "thName", "thRole", "thDetails"]) +
     ns.map(n => `<tr><td>${esc(kindLabel(n.kind))}</td><td>${esc(n.name)}</td><td>${esc(td(n.sub))}</td><td>${
-      Object.entries(n.details || {}).filter(([k]) => !k.startsWith("_")).map(([k, v]) => `${esc(td(k))}: ${esc(td(v))}`).join("<br>")}</td></tr>`).join("");
+      Object.entries(n.details || {}).filter(([k]) => !k.startsWith("_")).map(([k, v]) => `${esc(dk(k))}: ${esc(td(v))}`).join("<br>")}</td></tr>`).join("");
   const placed = MODEL.nodes.filter(n => n.placement);
   if (placed.length) {
     document.getElementById("placeSection").style.display = "";

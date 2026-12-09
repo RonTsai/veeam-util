@@ -1805,7 +1805,8 @@ foreach ($n in @($Nodes.Values)) {
     }
     $n["placement"] = [ordered]@{ host = $hn; vm = $hit.vm; source = $hit.source; platform = $hit.platform }
     $n["runsOn"] = $hid
-    $n.details["Runs on"] = "$hn (VM: $($hit.vm))"
+    if ($hit.vm) { $n.details["VM name"] = $hit.vm }
+    $n.details["Runs on"] = $hn
     $n.details["Matched by"] = $hit.source
     $guestIps = Select-Ips $hit.ips
     if ($guestIps) { $n.details["IP"] = "$guestIps (VM guest)" }
