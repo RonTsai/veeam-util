@@ -188,6 +188,16 @@ def check_warnings(sides):
     out()
 
 
+# Dates and times inside warning text (PowerShell error records carry the time of the error), so a warning
+# that only differs by when it happened is not reported as added and gone.
+TIME_RE = re.compile(r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.]\d{1,2}[/.]\d{4})(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?)?"
+                     r"|\b\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?")
+
+
+def warning_set(m):
+    return {re.sub(r"\s+", " ", TIME_RE.sub("<time>", w)).strip() for w in m.get("warnings") or []}
+
+
 def check_previous(sides, prev_sides):
     prev = dict(prev_sides)
     for tag, m in sides:
@@ -198,7 +208,7 @@ def check_previous(sides, prev_sides):
         for title, get in (("nodes", lambda x: {(n["kind"], n["name"]) for n in x["nodes"]}),
                            ("jobs", lambda x: {j["name"] for j in x["jobs"]}),
                            ("backups", lambda x: {backup_key(b) for b in x["backups"]}),
-                           ("warnings", lambda x: set(x.get("warnings") or []))):
+                           ("warnings", warning_set)):
             a, b = get(p), get(m)
             for k in sorted(b - a, key=str):
                 out(f"  {title} added: {k}")

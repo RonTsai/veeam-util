@@ -181,6 +181,13 @@ Current as of v1.14.2 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
+## Unreleased
+
+### Tests
+
+- `test/check_report.py` ignores dates and times inside warnings when it compares a result with an older one, so a
+  warning that only happened at another time is no longer listed as added and gone.
+
 ## v1.14.2 (2026-12-09)
 
 ### Changed
