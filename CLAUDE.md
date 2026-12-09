@@ -84,6 +84,14 @@ Mock env switches: `MOCK_IP_PROXY`, `MOCK_VC_OLD`, `MOCK_EMPTY_PARENT`, `MOCK_NO
 `MOCK_JOBS_500`, `MOCK_REV3` (REST 1.3-rev3, as on VBR v13.2).
 Check the report in both languages (`topology.html?lang=en` / `?lang=zh`) with Playwright.
 
+Check a result (both collectors' models side by side, and both report pages in headless Chrome: legend and cards
+inside the diagram, every link drawn, every n/a with its note; exit code 1 on a hard error):
+
+```bash
+python3 test/check_report.py <result-dir> [--prev <older-result-dir>] [--commit <sha>] [--shots <dir>]
+python3 test/check_report.py --ps test/out_ps/topology.json --py /tmp/out/topology.json
+```
+
 ### Example report and README images
 
 When a change alters what the report shows (`template.html`, the model, the mocks), rebuild

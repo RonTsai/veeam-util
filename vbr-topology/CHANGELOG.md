@@ -198,6 +198,13 @@ Current as of v1.14.1 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   diagram is now at least as wide as the legend.
 - PowerShell: general-purpose proxies had no Host detail, so their hover details showed no Hostname (Python had it).
 
+### Tests
+
+- New `test/check_report.py`: compares the two collectors' `topology.json` of a result (nodes, jobs, backups, links,
+  warnings, and against an older result), then opens both `topology.html` files in headless Chrome in English and
+  Chinese and fails when the legend or a card is outside the diagram, a link is not drawn, an n/a cell has no note,
+  or the page has a JavaScript error.
+
 ## v1.14.1 (2026-12-09)
 
 ### Added
