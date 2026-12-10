@@ -16,9 +16,10 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
 - Record changes under "Unreleased" in the tool's CHANGELOG. Releases are tagged `<tool>-vX.Y.Z`
   (for example `vbr-topology-v1.0.0`) and marked pre-release; only the maintainer publishes them.
   Each vbr-topology release gets an asset `vbr-topology-vX.Y.Z.zip` with only the files needed to run
-  (when the file list changes, update it here and in the README's "Files" section):
+  at the zip's top level, no folder (File Explorer's Extract All makes the folder; with a folder inside, it would
+  nest two). When the file list changes, update it here and in the README's "Files" section:
   ```bash
-  git archive --format=zip --prefix=vbr-topology-vX.Y.Z/ -o vbr-topology-vX.Y.Z.zip vbr-topology-vX.Y.Z:vbr-topology \
+  git archive --format=zip -o vbr-topology-vX.Y.Z.zip vbr-topology-vX.Y.Z:vbr-topology \
     Get-VBRTopology.ps1 vbr_topology.py template.html README.md CHANGELOG.md
   gh release upload vbr-topology-vX.Y.Z vbr-topology-vX.Y.Z.zip
   ```

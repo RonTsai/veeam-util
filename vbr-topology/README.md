@@ -49,7 +49,7 @@ There are two collectors that produce the same diagram from one shared `template
 |---|---|---|
 | Runs on | The VBR server (or a machine with the VBR Console of the same version as the server) | Any machine that can reach VBR on port 9419 |
 | Talks to | Veeam PowerShell module | VBR REST API |
-| Needs | Windows PowerShell 5.1 or PowerShell 7 | Python 3.8+, standard library only |
+| Needs | VBR v13: PowerShell 7, the one the VBR console opens (its Veeam module does not load in Windows PowerShell 5.1). Older VBR: Windows PowerShell 5.1 also works | Python 3.8+, standard library only |
 | Enterprise Manager | Auto-detected | `--em <host>` (or auto, when EM is installed on the VBR host) |
 | vSphere versions | vCenter and ESXi | vCenter only (with `--vcenter-user`) |
 | Plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) | Hosts and jobs | Jobs only (name and repository, from `/backups`; with REST 1.3-rev3 also their state) |
@@ -60,8 +60,8 @@ There are two collectors that produce the same diagram from one shared `template
 ## Files
 
 Download **`vbr-topology-vX.Y.Z.zip`** from the **Assets** of the
-[latest release](https://github.com/RonTsai/veeam-util/releases) and unzip it: it holds everything needed
-to run. The "Source code" archives of a release contain the whole repository (tests, docs) and are not
+[latest release](https://github.com/RonTsai/veeam-util/releases) and unzip it (in File Explorer: right-click >
+Extract All, which makes a folder named after the zip): it holds everything needed to run. The "Source code" archives of a release contain the whole repository (tests, docs) and are not
 needed.
 
 | File | Purpose |
@@ -166,6 +166,14 @@ You don't need to configure PowerCLI yourself. For the duration of the run, the 
 self-signed certificate and turns off the CEIP prompt.
 
 ### Run
+
+Windows blocks scripts downloaded from the internet: without the first command below, PowerShell stops with
+"Get-VBRTopology.ps1 cannot be loaded. The file ... is not digitally signed." Either run
+`Set-ExecutionPolicy -Scope Process Bypass` in each new PowerShell window (as below), or unblock the files once
+with `Unblock-File .\*` in their folder.
+
+On VBR v13, use the PowerShell the VBR console opens (PowerShell 7, `pwsh`). In Windows PowerShell 5.1 the
+script stops with "Cannot load the Veeam PowerShell module: ... requires a minimum Windows PowerShell version".
 
 ```powershell
 # Copy Get-VBRTopology.ps1 and template.html to the VBR server, then, as a VBR administrator:

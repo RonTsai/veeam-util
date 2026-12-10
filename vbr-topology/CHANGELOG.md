@@ -9,7 +9,8 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - Tested on VBR v13.1 in two labs (vCenter 8.0.3, ESXi 7.0.3 and 8.0.3, one Hyper-V cluster), on VBR v13.2,
   and against the offline mocks. Results were compared with the VBR console.
 - The PowerShell collector was run in the PowerShell 7 that the VBR v13 console opens. It keeps to Windows
-  PowerShell 5.1 syntax, but has not been run on 5.1 against a real server.
+  PowerShell 5.1 syntax (Windows PowerShell 5.1 parses it without errors), but on VBR v13 it cannot run in 5.1:
+  the VBR v13.2 Veeam module requires PowerShell 7.6.
 - CDP policies, Cloud Director replication jobs and storage copy jobs were not in the labs; what
   PowerShell reads for CDP policies and Cloud Director replication jobs has only been tested against the
   mocks.
@@ -180,6 +181,22 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   for Hyper-V, `Computer` / `Linux Computer` for a computer added to an agent job on its own).
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
+
+## Unreleased
+
+### Changed
+
+- The release zip holds the files at its top level, without a folder: File Explorer's Extract All already makes
+  a folder named after the zip, so the files are no longer two folders deep. (The v1.14.3 asset was rebuilt this
+  way.)
+- README: what to do when Windows blocks the downloaded script ("not digitally signed": `Set-ExecutionPolicy
+  -Scope Process Bypass` or `Unblock-File`), and that VBR v13 needs PowerShell 7.
+
+### Fixed
+
+- PowerShell: when the Veeam module cannot be loaded, the error shows the real reason instead of "Veeam
+  PowerShell module not found". In Windows PowerShell 5.1 on VBR v13 the module refuses to load (it requires
+  PowerShell 7.6); the message now says so and points to the PowerShell the VBR console opens.
 
 ## v1.14.3 (2026-12-10)
 

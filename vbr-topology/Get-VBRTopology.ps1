@@ -157,9 +157,21 @@ function Format-GB($v) { if ($null -eq $v) { return $null }; return ("{0:N0} GB"
 # ---------------------------------------------------------------------------
 
 if (-not (Get-Command Get-VBRServer -ErrorAction SilentlyContinue)) {
-    try { Import-Module Veeam.Backup.PowerShell -DisableNameChecking -WarningAction SilentlyContinue }
+    $importError = $null
+    try { Import-Module Veeam.Backup.PowerShell -DisableNameChecking -WarningAction SilentlyContinue -ErrorAction Stop }
     catch {
-        try { Add-PSSnapin VeeamPSSnapIn } catch { throw "Veeam PowerShell module not found. Run this on the VBR server or a machine with the VBR Console installed." }
+        $importError = $_.Exception.Message
+        try { Add-PSSnapin VeeamPSSnapIn -ErrorAction Stop; $importError = $null } catch { }
+    }
+    if ($importError) {
+        # Show the real reason: on VBR v13 the module refuses Windows PowerShell 5.1 ("requires a minimum
+        # Windows PowerShell version of '7.6'"), which used to be reported as "module not found".
+        if ($PSVersionTable.PSVersion.Major -lt 7 -and $importError -match "PowerShell version") {
+            $hint = "This VBR version's module needs PowerShell 7: run the script in the PowerShell the VBR console opens, or in pwsh."
+        } else {
+            $hint = "Run this on the VBR server or a machine with the VBR Console installed (same version as the server)."
+        }
+        throw "Cannot load the Veeam PowerShell module: $importError $hint"
     }
 }
 $connected = $false
