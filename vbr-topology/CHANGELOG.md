@@ -2,7 +2,7 @@
 
 ## Known limitations
 
-Current as of v1.14.2 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, REST API 1.3-rev3).
+Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, REST API 1.3-rev3).
 
 **Testing**
 
@@ -181,7 +181,7 @@ Current as of v1.14.2 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - The built-in "Manually Added" protection group shows as "Individual computers" in PowerShell
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
-## Unreleased
+## v1.14.3 (2026-12-10)
 
 ### Changed
 

@@ -46,7 +46,7 @@ import urllib.parse
 import urllib.request
 
 # This tool's version (set at each release, as in Get-VBRTopology.ps1)
-TOOL_VERSION = "1.14.2"
+TOOL_VERSION = "1.14.3"
 TOOL_COMMIT = None   # set in main()
 
 
