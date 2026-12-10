@@ -1856,7 +1856,8 @@ foreach ($n in @($Nodes.Values)) {
     foreach ($e in $n["extents"]) {
         if (-not (Test-Node $e)) { continue }
         $pl = $Nodes[$e]["placement"]
-        $h = if ($pl -and $pl.host) { $pl.host } else { "Unknown" }
+        # Object storage extents are not servers: not "Unknown"
+        $h = if ($pl -and $pl.host) { $pl.host } elseif ($Nodes[$e].kind -eq "object") { "Object storage" } else { "Unknown" }
         $parts += "$($Nodes[$e].name) → $h"
         if ($h -notin $hostsSeen) { $hostsSeen += $h }
     }

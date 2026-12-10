@@ -202,6 +202,9 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   and no DNS lookup is made for them.
 - Report: a Host that is a connection mode (`Gateway (auto)`, `Gateway`, `Direct`) shows as "Connection mode" in
   the hover details and the inventory table, instead of "Hostname", once per component.
+- Both: a SOBR whose performance extent is object storage shows "Extents: Object storage" instead of "Unknown"
+  (object storage is not a server and has no ESXi host). "Unknown" is left for servers not found in the
+  vSphere / Hyper-V inventory.
 
 ## v1.14.3 (2026-12-10)
 

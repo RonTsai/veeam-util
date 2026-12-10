@@ -261,7 +261,7 @@ const DATA_ZH_RULES = [
   [/^(.+) \(VM guest\)$/, "$1 (取自 VM)"],
   [/^(.+) \(DNS\)$/, "$1 (DNS 查詢)"],
   [/^vCenter (\S+) version: (.*)$/s, "讀取 vCenter $1 版本失敗: $2"],
-  // SOBR extent summaries: "Extents: esx02 / Unknown", "LHR01 → esx02; LHR02 → Unknown"
+  // SOBR extent summaries: "Extents: esx02 / Unknown / Object storage", "LHR01 → esx02; LHR02 → Unknown"
   [/^Extents: (.*)$/, (_, x) => "Extents: " + x.split(" / ").map(td).join(" / ")],
 ];
 const pickLang = () => {
@@ -281,7 +281,7 @@ function td(s) {
   s = String(s);
   if (DATA_ZH[s]) return DATA_ZH[s];
   for (const [re, rpl] of DATA_ZH_RULES) if (re.test(s)) return s.replace(re, rpl);
-  if (s.includes("→ Unknown")) return s.replaceAll("→ Unknown", "→ 未知");
+  if (/→ (Unknown|Object storage)/.test(s)) return s.replaceAll("→ Unknown", "→ 未知").replaceAll("→ Object storage", "→ " + DATA_ZH["Object storage"]);
   if (s.includes(" · ")) return s.split(" · ").map(td).join(" · ");
   const m = s.match(/^(.*) \((not in managed servers)\)$/);
   return m ? `${m[1]} (未在受管清單)` : s;

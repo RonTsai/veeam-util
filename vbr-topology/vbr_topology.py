@@ -2201,7 +2201,9 @@ def apply_placement(nodes, by_name, place_by, place_short, add_node, conn_host):
         for e in n.get("extents") or []:
             if e not in nodes:
                 continue
-            h = (nodes[e].get("placement") or {}).get("host") or "Unknown"
+            # Object storage extents are not servers: not "Unknown"
+            h = ((nodes[e].get("placement") or {}).get("host")
+                 or ("Object storage" if nodes[e]["kind"] == "object" else "Unknown"))
             parts.append(f"{nodes[e]['name']} → {h}")
             if h not in hosts:
                 hosts.append(h)
