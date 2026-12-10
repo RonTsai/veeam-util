@@ -1010,6 +1010,8 @@ DEDUP_REPO_TYPES = {"ddboost", "exagrid", "hpstoreonce", "quantum", "infinidat",
                     "delldatadomain", "hpestoreonce"}   # REST 1.3-rev2 names (lab)
 
 
+# Host details that are a connection mode, as in the console's Host column, not a server name
+MODE_HOSTS = {"Gateway", "Gateway (auto)", "Direct"}
 LOCAL_HOSTS = {"localhost", ".", "127.0.0.1", "::1"}
 
 # REST job types -> the wording of the VBR console's Jobs view (the PowerShell collector uses the same names)
@@ -1360,7 +1362,7 @@ def add_ips(nodes):
         if n["kind"] in ("agent", "sobr", "object") or n["details"].get("IP"):
             continue
         name = n["details"].get("Host") or (n["name"] if n["kind"] != "repo" else None)
-        if not name:
+        if not name or name in MODE_HOSTS:
             continue
         if _is_ip(name):
             n["details"]["IP"] = name
@@ -2157,6 +2159,10 @@ def apply_placement(nodes, by_name, place_by, place_short, add_node, conn_host):
     """Set placement / runsOn on every component; create ESXi nodes discovered via vCenter."""
     for n in list(nodes.values()):
         if n["kind"] not in ("backup", "em", "vone", "proxy", "repo", "server"):
+            continue
+        # A repository whose Host is a connection mode (dedup appliance, NAS share): the data goes through
+        # gateway servers, the appliance itself is not a VM VBR knows, so it is not placed (no "Runs on")
+        if n["details"].get("Host") in MODE_HOSTS:
             continue
         names = []
         if n["details"].get("Host"):

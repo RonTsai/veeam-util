@@ -197,6 +197,11 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 - PowerShell: when the Veeam module cannot be loaded, the error shows the real reason instead of "Veeam
   PowerShell module not found". In Windows PowerShell 5.1 on VBR v13 the module refuses to load (it requires
   PowerShell 7.6); the message now says so and points to the PowerShell the VBR console opens.
+- Both: dedup appliances and NAS shares whose Host is a connection mode (`Gateway (auto)`, `Gateway`) no longer
+  show "Runs on: Unknown / physical": the collectors looked up the mode as a host name. They are not placed,
+  and no DNS lookup is made for them.
+- Report: a Host that is a connection mode (`Gateway (auto)`, `Gateway`, `Direct`) shows as "Connection mode" in
+  the hover details and the inventory table, instead of "Hostname", once per component.
 
 ## v1.14.3 (2026-12-10)
 

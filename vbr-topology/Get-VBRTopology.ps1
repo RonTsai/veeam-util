@@ -523,9 +523,8 @@ foreach ($sb in $sobrs) {
 }
 
 $dedupTypes = "DDBoost|ExaGrid|StoreOnce|Quantum|Infinidat|Fujitsu"
-# Repositories whose Host detail is a connection mode, as in the console's Host column, by id: the host name
-# they are still placed on (the diagram places them as before)
-$RepoPlaceHost = @{}
+# Host details that are a connection mode, as in the console's Host column, not a server name
+$ModeHosts = @("Gateway", "Gateway (auto)", "Direct")
 # Object storage (S3, Azure, Veeam Vault, Object First, ...): Get-VBRBackupRepository returns most of them too,
 # before Get-VBRObjectStorageRepository, so they are classified here (Python: OBJECT_REPO_TYPES)
 $objectTypes = "S3|Azure(Blob|Archive)|Google|IBM|Wasabi|Vault|Snowball|Glacier|SmartObject"
@@ -552,10 +551,8 @@ foreach ($r in $repos) {
     $autoGw = Get-Prop $r @("GatewayAutoDetect")
     if ($t -match "Cifs|Smb|Nfs|$dedupTypes") {
         if ($autoGw -eq $true) {
-            if ($hostName) { $RepoPlaceHost[$id] = $hostName }
             $hostName = "Gateway (auto)"; $gw = $null
         } elseif ($autoGw -eq $false -and $gw -and "$(Get-Prop $r @('HostId'))" -match '^(0{8}-0{4}-0{4}-0{4}-0{12})?$') {
-            if ($hostName) { $RepoPlaceHost[$id] = $hostName }
             $hostName = "Gateway"
         }
     }
@@ -1795,9 +1792,11 @@ foreach ($n in @($Nodes.Values)) {
     if ($n.kind -notin @("backup", "em", "vone", "proxy", "repo", "server")) { continue }
     # Virtual labs are placed already; tape libraries and Cloud Connect providers are not VMs
     if ($n["placement"] -or $n.id -match '^(tapelib|cloud):') { continue }
+    # A repository whose Host is a connection mode (dedup appliance, NAS share): the data goes through
+    # gateway servers, the appliance itself is not a VM VBR knows, so it is not placed (no "Runs on")
+    if ($n.details["Host"] -in $ModeHosts) { continue }
     $names = @()
-    if ($RepoPlaceHost.ContainsKey($n.id)) { $names += $RepoPlaceHost[$n.id] }
-    elseif ($n.details["Host"]) { $names += $n.details["Host"] }
+    if ($n.details["Host"]) { $names += $n.details["Host"] }
     if ($n.kind -ne "repo") { $names += $n.name }
     if ($n.kind -eq "backup" -and $vbrLocal) { $names += [Environment]::MachineName }
     if ($n.kind -eq "backup" -and $vbrConnectedAs) { $names += $vbrConnectedAs }
@@ -1834,7 +1833,7 @@ Write-Host ("  [OK]   {0} {1,-28} {2}" -f (Get-Lap), "Components placed", $place
 # IP addresses for the hover details: the VM's guest IPs (PowerCLI) when known, else DNS
 foreach ($n in @($Nodes.Values)) {
     if ($n.kind -in @("agent", "sobr", "object") -or $n.details["IP"] -or $n.id -match '^(vlab|tapelib):') { continue }
-    $nm = if ($RepoPlaceHost.ContainsKey($n.id)) { $null } elseif ($n.details["Host"]) { $n.details["Host"] } elseif ($n.kind -ne "repo") { $n.name } else { $null }
+    $nm = if ($n.details["Host"] -in $ModeHosts) { $null } elseif ($n.details["Host"]) { $n.details["Host"] } elseif ($n.kind -ne "repo") { $n.name } else { $null }
     if (-not $nm) { continue }
     $ip = $null
     if ([System.Net.IPAddress]::TryParse($nm, [ref]$ip)) { $n.details["IP"] = $nm; continue }
