@@ -11,7 +11,7 @@
 > - Python: only REST `GET` requests, plus login / logout and the inventory browser query
 >   (a `POST` that only reads data). With `--vcenter-user`, vCenter is only read (hosts, VMs, guest identity).
 
-![VBR topology report: architecture diagram](docs/images/report-en.png)
+![VBR topology report: architecture diagram](https://raw.githubusercontent.com/RonTsai/veeam-util/main/vbr-topology/docs/images/report-en.png)
 
 *Diagram of a report generated from mock data (`test/`) with the PowerShell collector and the PowerCLI
 mock. All names are made up.*
@@ -19,7 +19,7 @@ mock. All names are made up.*
 > [!TIP]
 > **Try the report without a VBR server:**
 > [**open the example report online**](https://htmlpreview.github.io/?https://raw.githubusercontent.com/RonTsai/veeam-util/main/vbr-topology/docs/example.html),
-> or download [`docs/example.html`](docs/example.html) (on GitHub, open it and click **Download raw
+> or download [`docs/example.html`](https://github.com/RonTsai/veeam-util/blob/main/vbr-topology/docs/example.html) (on GitHub, open it and click **Download raw
 > file**) and open it in a browser. It is the full report built from the same mock data: hover the
 > cards, click a job, switch between English and 中文, export SVG / PNG.
 
@@ -59,15 +59,25 @@ There are two collectors that produce the same diagram from one shared `template
 
 ## Files
 
+Download **`vbr-topology-vX.Y.Z.zip`** from the **Assets** of the
+[latest release](https://github.com/RonTsai/veeam-util/releases) and unzip it: it holds everything needed
+to run. The "Source code" archives of a release contain the whole repository (tests, docs) and are not
+needed.
+
 | File | Purpose |
 |---|---|
 | `Get-VBRTopology.ps1` | PowerShell collector |
 | `vbr_topology.py` | Python / REST collector |
 | `template.html` | Diagram template used by both. **Keep it in the same folder as the scripts.** |
-| `placement_sample.csv` | Example of a manual component → host map |
 | `sample_raw.json` | Demo data for the Python version (`--from-raw sample_raw.json`) |
+| `README.md`, `CHANGELOG.md` | This guide; changes and known limitations |
+
+In the repository only (not in the release zip):
+
+| File | Purpose |
+|---|---|
 | `docs/example.html` | Example report built from the mock data, to try without a VBR server |
-| `test/` | Offline mocks of the Veeam cmdlets and of the VBR / EM REST APIs |
+| `test/` | Offline mocks of the Veeam cmdlets and of the VBR / EM REST APIs, and the result check script |
 
 ## Output
 
@@ -330,7 +340,7 @@ Matching methods, highest priority first:
 
 | Method | PowerShell | Python | Notes |
 |---|---|---|---|
-| Manual CSV | `-PlacementCsv` | `--placement-csv` | Columns `Component,Host,VM`. See `placement_sample.csv`. |
+| Manual CSV | `-PlacementCsv` | `--placement-csv` | Columns `Component,Host,VM` (example below). |
 | vCenter, guest hostname / IP | `-UsePowerCLI` | `--vcenter-user` | Matches the guest hostname and IP addresses. **Most accurate.** |
 | Veeam inventory (default) | `Find-VBRViEntity` / `Find-VBRHvEntity` | inventory REST API | Matches the VM name. |
 
@@ -339,6 +349,15 @@ are IP addresses are first resolved through DNS. Full names are tried first, the
 names (the first label), so a VM named `VBR.WIN.Demo` does not catch a component named `vbr`. Components that are still not found are usually physical
 servers, or VMs whose name differs from their hostname. Add those with the CSV, or use PowerCLI
 (PowerShell) / `--vcenter-user` (Python).
+
+A manual CSV lists the component (its name or IP as added to VBR), the ESXi host it runs on and,
+optionally, its VM name:
+
+```csv
+Component,Host,VM
+repo01.corp.local,esx03.corp.local,repo01
+10.0.0.11,esx02.corp.local,proxy-a
+```
 
 To install PowerCLI, see [Before you start: install VMware PowerCLI](#before-you-start-install-vmware-powercli-recommended).
 Without PowerCLI, the script falls back to the Veeam inventory automatically.
@@ -385,7 +404,7 @@ Without PowerCLI, the script falls back to the Veeam inventory automatically.
 
 ## Jobs and protected objects
 
-![Jobs table with one job expanded](docs/images/report-jobs-en.png)
+![Jobs table with one job expanded](https://raw.githubusercontent.com/RonTsai/veeam-util/main/vbr-topology/docs/images/report-jobs-en.png)
 
 Each job also shows its target, retention (short-term: days or restore points), whether it encrypts its
 backups, and its last run and last result (Success / Warning / Failed, or Running for a job that runs during

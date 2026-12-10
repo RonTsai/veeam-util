@@ -183,6 +183,13 @@ Current as of v1.14.2 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 ## Unreleased
 
+### Changed
+
+- Releases include `vbr-topology-vX.Y.Z.zip` in their Assets: only the files needed to run (both collectors,
+  `template.html`, `sample_raw.json`, `README.md`, `CHANGELOG.md`), instead of the whole repository.
+- `placement_sample.csv` is removed; the README shows the manual placement CSV example instead. The README's
+  images and example report link to GitHub, so they also work from the zip.
+
 ### Tests
 
 - `test/check_report.py` ignores dates and times inside warnings when it compares a result with an older one, so a
