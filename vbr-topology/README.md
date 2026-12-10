@@ -69,7 +69,6 @@ needed.
 | `Get-VBRTopology.ps1` | PowerShell collector |
 | `vbr_topology.py` | Python / REST collector |
 | `template.html` | Diagram template used by both. **Keep it in the same folder as the scripts.** |
-| `sample_raw.json` | Demo data for the Python version (`--from-raw sample_raw.json`) |
 | `README.md`, `CHANGELOG.md` | This guide; changes and known limitations |
 
 In the repository only (not in the release zip):
@@ -77,6 +76,7 @@ In the repository only (not in the release zip):
 | File | Purpose |
 |---|---|
 | `docs/example.html` | Example report built from the mock data, to try without a VBR server |
+| `sample_raw.json` | Demo data for the Python version (`--from-raw sample_raw.json`), also used by the REST mock |
 | `test/` | Offline mocks of the Veeam cmdlets and of the VBR / EM REST APIs, and the result check script |
 
 ## Output
@@ -253,9 +253,8 @@ python3 vbr_topology.py --host vbr01.corp.local --user 'CORP\veeam-admin' --inse
 # Password from an environment variable
 VBR_PASSWORD='***' python3 vbr_topology.py --host 10.0.0.10 --user admin --insecure
 
-# Offline: re-render an earlier scan, or try the demo data
+# Offline: re-render an earlier scan (or, in a clone of the repository, the demo data sample_raw.json)
 python3 vbr_topology.py --from-raw out/vbr01_20261028-093012/vbr_raw.json
-python3 vbr_topology.py --from-raw sample_raw.json --out demo_out
 ```
 
 | Option | Description |

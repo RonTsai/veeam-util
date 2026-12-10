@@ -19,7 +19,7 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
   (when the file list changes, update it here and in the README's "Files" section):
   ```bash
   git archive --format=zip --prefix=vbr-topology-vX.Y.Z/ -o vbr-topology-vX.Y.Z.zip vbr-topology-vX.Y.Z:vbr-topology \
-    Get-VBRTopology.ps1 vbr_topology.py template.html sample_raw.json README.md CHANGELOG.md
+    Get-VBRTopology.ps1 vbr_topology.py template.html README.md CHANGELOG.md
   gh release upload vbr-topology-vX.Y.Z vbr-topology-vX.Y.Z.zip
   ```
 

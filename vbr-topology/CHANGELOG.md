@@ -186,7 +186,8 @@ Current as of v1.14.2 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 ### Changed
 
 - Releases include `vbr-topology-vX.Y.Z.zip` in their Assets: only the files needed to run (both collectors,
-  `template.html`, `sample_raw.json`, `README.md`, `CHANGELOG.md`), instead of the whole repository.
+  `template.html`, `README.md`, `CHANGELOG.md`), instead of the whole repository. The demo data
+  `sample_raw.json` stays in the repository only.
 - `placement_sample.csv` is removed; the README shows the manual placement CSV example instead. The README's
   images and example report link to GitHub, so they also work from the zip.
 
