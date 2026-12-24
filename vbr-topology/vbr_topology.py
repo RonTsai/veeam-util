@@ -72,6 +72,8 @@ ENDPOINTS = {
     # includeNestedHosts: also the hosts inside a Hyper-V cluster (or vCenter), as PowerShell lists them
     "managedServers":       ("/api/v1/backupInfrastructure/managedServers?includeNestedHosts=true", True),
     "proxies":              ("/api/v1/backupInfrastructure/proxies", True),
+    # Each proxy's state: disabled, online, Veeam components out of date (such a proxy takes no tasks)
+    "proxyStates":          ("/api/v1/backupInfrastructure/proxies/states", True),
     "repositories":         ("/api/v1/backupInfrastructure/repositories", True),
     "repositoryStates":     ("/api/v1/backupInfrastructure/repositories/states", True),
     "scaleOutRepositories": ("/api/v1/backupInfrastructure/scaleOutRepositories", True),
@@ -1374,6 +1376,25 @@ def add_ips(nodes):
             n["details"]["IP"] = f"{ips} (DNS)"
 
 
+def proxy_status(disabled, online):
+    """A proxy's Status detail, as in both collectors: Disabled, Offline or Available; None when unknown."""
+    if disabled:
+        return "Disabled"
+    if online is False:
+        return "Offline"
+    return None if disabled is None and online is None else "Available"
+
+
+def proxy_warnings(name, status, components):
+    """Warnings for a proxy that cannot take tasks although it is enabled."""
+    out = []
+    if status == "Offline":
+        out.append(f"Proxy {name} is offline")
+    if components == "Out of date" and status != "Disabled":
+        out.append(f"Proxy {name}: Veeam components are out of date; it takes no tasks until they are updated")
+    return out
+
+
 def build_model(raw, csv_rows=()):
     nodes, links, warnings = {}, {}, []
     used_hosts = set()  # ids of managed servers already shown in a role
@@ -1484,6 +1505,7 @@ def build_model(raw, csv_rows=()):
         return (servers.get(hid) or {}).get("name") if hid else None
 
     # ---- Proxies
+    proxy_states = {st.get("id"): st for st in raw.get("proxyStates") or [] if st.get("id")}
     for p in raw.get("proxies") or []:
         t = p.get("type", "")
         srv = p.get("server") or {}
@@ -1495,10 +1517,14 @@ def build_model(raw, csv_rows=()):
                  "NutanixAHV": "Nutanix AHV worker", "PVE": "Proxmox VE worker"}.get(t, t)
         # General-purpose proxies are named after their server, as in PowerShell (REST calls them "Backup Proxy")
         name = (host_name(hid) if t == "GeneralPurposeProxy" else None) or p.get("name") or host_name(hid) or "proxy"
+        st = proxy_states.get(p["id"]) or {}
+        status = proxy_status(st.get("isDisabled"), st.get("isOnline"))
+        comps = {True: "Out of date", False: "Up to date"}.get(st.get("isOutOfDate"))
         add_node(p["id"], "proxy", name, label, badges=["M"],
                  details={"Type": t, "Host": host_name(hid), "Transport mode": srv.get("transportMode"),
-                          "Max tasks": srv.get("maxTaskCount"), "Description": p.get("description"),
-                          "_ptype": t})
+                          "Max tasks": srv.get("maxTaskCount"), "Status": status, "Components": comps,
+                          "Description": p.get("description"), "_ptype": t})
+        warnings.extend(proxy_warnings(name, status, comps))
 
     # ---- WAN accelerators
     for w in raw.get("wanAccelerators") or []:

@@ -13,6 +13,8 @@ foreach ($s in @(
     @("tape","tape01.corp.local","Windows"), @("old","oldsrv.corp.local","Windows"), @("abr1","abr01.corp.local","Linux"))) {
     $H[$s[0]] = New-Obj @{ Id = (gid $s[0]); Name = $s[1]; Type = $s[2]; Description = ""; IsUnavailable = $false }
 }
+# vbrpx02 is unavailable: its proxies show as Offline (the REST mock's proxies/states says the same)
+$H.px2.IsUnavailable = $true
 # vSphere version strings, as Get-VBRServer returns them in Info.Info (two ESXi versions -> mixed-version warning)
 $H.vc | Add-Member Info ([pscustomobject]@{ Info = "VMware vCenter Server 8.0.3 build-24322831" })
 foreach ($s in @(@("esx1", "esx01.corp.local", "8.0.3 build-24280767"), @("esx2", "esx02.corp.local", "7.0.3 build-21930508"))) {

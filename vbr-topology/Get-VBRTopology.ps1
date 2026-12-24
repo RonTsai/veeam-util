@@ -422,26 +422,51 @@ function Resolve-HostId($obj) {
 
 $proxyByType = @{ ViProxy = @(); HvProxy = @(); GeneralPurposeProxy = @(); CdpProxy = @() }
 
+# A proxy's Status detail, as in the Python collector: Disabled, Offline (its managed server is unavailable) or
+# Available. Whether its Veeam components are out of date cannot be read with Get-* cmdlets: Components says so.
+function Resolve-HostObj($obj) {
+    $hid = Resolve-HostId $obj
+    if ($hid -and $serverById.ContainsKey($hid)) { return $serverById[$hid] }
+    return (Get-Prop $obj @("Host", "Server"))
+}
+function Get-ProxyStatus($disabled, $srv) {
+    if ($disabled) { return "Disabled" }
+    if ($srv -and $srv.IsUnavailable) { return "Offline" }
+    if ($null -eq $disabled -and -not $srv) { return $null }
+    return "Available"
+}
+function Add-ProxyStatus($det, $name, $disabled, $srv) {
+    $st = Get-ProxyStatus $disabled $srv
+    $det["Status"] = $st; $det["Components"] = "Not readable with PowerShell"
+    # One warning per server (a CDP proxy can share its server with a VMware proxy)
+    if ($st -eq "Offline" -and -not $script:Warnings.Contains("Proxy $name is offline")) { $script:Warnings.Add("Proxy $name is offline") }
+    return $det
+}
+
 foreach ($p in $viProxies) {
     $id = Get-IdStr $p; [void]$UsedHosts.Add((Resolve-HostId $p))
-    Add-Node $id "proxy" $p.Name "VMware backup proxy" @("M") @{
+    Add-Node $id "proxy" $p.Name "VMware backup proxy" @("M") (Add-ProxyStatus @{
         Type = "ViProxy"; Host = (Resolve-HostName $p); "Transport mode" = (Get-Prop $p @("Options.TransportMode", "TransportMode"))
-        "Max tasks" = (Get-Prop $p @("Options.MaxTasksCount", "MaxTasksCount")); Disabled = $p.IsDisabled; Description = $p.Description } | Out-Null
+        "Max tasks" = (Get-Prop $p @("Options.MaxTasksCount", "MaxTasksCount")); Description = $p.Description } $p.Name $p.IsDisabled (Resolve-HostObj $p)) | Out-Null
     $proxyByType.ViProxy += $id
 }
 foreach ($p in $hvProxies) {
     $id = Get-IdStr $p; $ptype = "$($p.Type)"
     $hid = Resolve-HostId $p; [void]$UsedHosts.Add($hid)
     if ($ptype -match "OnHost") { continue }   # an on-host proxy is the Hyper-V host itself
-    Add-Node $id "proxy" $p.Name "Hyper-V off-host proxy" @("M") @{
-        Type = "HvProxy ($ptype)"; Host = (Resolve-HostName $p); "Max tasks" = (Get-Prop $p @("MaxTasksCount", "Options.MaxTasksCount")) } | Out-Null
+    Add-Node $id "proxy" $p.Name "Hyper-V off-host proxy" @("M") (Add-ProxyStatus @{
+        Type = "HvProxy ($ptype)"; Host = (Resolve-HostName $p); "Max tasks" = (Get-Prop $p @("MaxTasksCount", "Options.MaxTasksCount")) } `
+        $p.Name (Get-Prop $p @("IsDisabled")) (Resolve-HostObj $p)) | Out-Null
     $proxyByType.HvProxy += $id
 }
 foreach ($p in $gpProxies) {
     $srv = Get-Prop $p @("Server"); $id = "gp:" + (Get-IdStr $p)
     $name = Get-Prop $p @("Server.Name", "Name")
     [void]$UsedHosts.Add((Get-IdStr $srv))
-    Add-Node $id "proxy" $name "General-purpose proxy" @("M") @{ Type = "GeneralPurposeProxy"; Host = (Get-Prop $p @("Server.Name")); "Max tasks" = (Get-Prop $p @("ConcurrentTaskNumber", "MaxTasksCount")) } | Out-Null
+    # Get-VBRNASProxyServer has IsEnabled, not IsDisabled
+    $en = Get-Prop $p @("IsEnabled")
+    Add-Node $id "proxy" $name "General-purpose proxy" @("M") (Add-ProxyStatus @{ Type = "GeneralPurposeProxy"; Host = (Get-Prop $p @("Server.Name"))
+        "Max tasks" = (Get-Prop $p @("ConcurrentTaskNumber", "MaxTasksCount")) } $name $(if ($null -ne $en) { -not $en } else { $null }) (Resolve-HostObj $p)) | Out-Null
     $proxyByType.GeneralPurposeProxy += $id
 }
 # CDP proxies (VMware CDP), named after their server as general-purpose proxies are
@@ -452,10 +477,11 @@ foreach ($p in $cdpProxies) {
     $id = "cdp:" + (Get-IdStr $p)
     $en = Get-Prop $p @("IsEnabled", "Enabled")
     $cache = "$(Get-Prop $p @('CacheSize'))"; $unit = "$(Get-Prop $p @('CacheSizeUnit'))"
-    Add-Node $id "proxy" $(if ($srv) { $srv.Name } else { $p.Name }) "CDP proxy" @("M") @{
+    $cname = $(if ($srv) { $srv.Name } else { $p.Name })
+    Add-Node $id "proxy" $cname "CDP proxy" @("M") (Add-ProxyStatus @{
         Type = "CdpProxy"; Host = $(if ($srv) { $srv.Name } else { $null }); "Cache path" = (Get-Prop $p @("CachePath"))
-        "Cache size" = $(if ($cache -and $unit) { "$cache $unit" } else { $cache }); Disabled = $(if ($null -ne $en) { -not $en } else { $null })
-        Description = $p.Description } | Out-Null
+        "Cache size" = $(if ($cache -and $unit) { "$cache $unit" } else { $cache })
+        Description = $p.Description } $cname $(if ($null -ne $en) { -not $en } else { $null }) $srv) | Out-Null
     $proxyByType.CdpProxy += $id
 }
 foreach ($w in $wans) {

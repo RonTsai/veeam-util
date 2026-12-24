@@ -84,6 +84,7 @@ PATHS = {
     "/api/v1/serverInfo": "serverInfo",
     "/api/v1/backupInfrastructure/managedServers": "managedServers",
     "/api/v1/backupInfrastructure/proxies": "proxies",
+    "/api/v1/backupInfrastructure/proxies/states": "proxyStates",
     "/api/v1/backupInfrastructure/repositories": "repositories",
     "/api/v1/backupInfrastructure/repositories/states": "repositoryStates",
     "/api/v1/backupInfrastructure/scaleOutRepositories": "scaleOutRepositories",

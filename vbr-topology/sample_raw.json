@@ -135,6 +135,38 @@
       }
     }
   ],
+  "proxyStates": [
+    {
+      "id": "px-1",
+      "name": "vbrpx01.corp.local",
+      "type": "ViProxy",
+      "hostId": "ms-px1",
+      "hostName": "vbrpx01.corp.local",
+      "isDisabled": false,
+      "isOnline": true,
+      "isOutOfDate": false
+    },
+    {
+      "id": "px-2",
+      "name": "vbrpx02.corp.local",
+      "type": "ViProxy",
+      "hostId": "ms-px2",
+      "hostName": "vbrpx02.corp.local",
+      "isDisabled": false,
+      "isOnline": false,
+      "isOutOfDate": false
+    },
+    {
+      "id": "px-3",
+      "name": "Backup Proxy",
+      "type": "GeneralPurposeProxy",
+      "hostId": "ms-repo1",
+      "hostName": "repo01.corp.local",
+      "isDisabled": false,
+      "isOnline": true,
+      "isOutOfDate": true
+    }
+  ],
   "repositories": [
     {
       "id": "r-1",

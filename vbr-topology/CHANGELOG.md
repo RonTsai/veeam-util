@@ -70,6 +70,9 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 **PowerShell**
 
+- Whether a proxy's Veeam components are out of date is not shown (Components: "Not readable with PowerShell"):
+  no `Get-*` cmdlet or property returns it (checked on VBR v13.1). Python reads it from the REST API. Whether
+  Hyper-V off-host proxies have `IsDisabled` was not checked in a lab.
 - The last backup of a plug-in platform object (Nutanix AHV, Proxmox VE, HPE Morpheus VME) is its newest backup file,
   a few minutes after the console's time (the restore point's): `GetObjectOibsAll()` gives only the first restore
   point of each VM.
@@ -183,6 +186,16 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   (`Container.Type`) and "Manually added" in Python (REST `type`). The console shows no type for it.
 
 ## Unreleased
+
+### Added
+
+- Both: proxy state. The hover details of VMware, Hyper-V off-host, general-purpose (and, PowerShell only, CDP)
+  proxies show Status (Available, Disabled, or Offline when VBR cannot reach the proxy's server) and Components
+  (whether its Veeam components are out of date: such a proxy takes no tasks until they are updated). A disabled
+  proxy's card is grey; an offline one, or one with out-of-date components, has a red frame and a warning. Python
+  reads `/api/v1/backupInfrastructure/proxies/states`; PowerShell reads `IsDisabled` (`IsEnabled` for
+  general-purpose and CDP proxies) and the server's `IsUnavailable`, and shows Components as "Not readable with
+  PowerShell". PowerShell's `Disabled` detail of VMware and CDP proxies is now part of Status.
 
 ### Changed
 

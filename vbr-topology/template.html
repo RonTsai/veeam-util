@@ -228,6 +228,8 @@ const DATA_ZH = {
   "Object storage": "物件儲存",
   "Hosts": "主機",
   "Connection mode": "連線模式",
+  "Status": "狀態", "Available": "可用", "Unavailable": "無法連線", "Disabled": "已停用", "Offline": "離線",
+  "Components": "Veeam 元件", "Up to date": "已是最新", "Out of date": "已過期", "Not readable with PowerShell": "PowerShell 讀不到",
   "Retention (days)": "保留天數",
   "Config backup target": "組態備份目標", "Config backup encrypted": "組態備份加密",
   "Cache path": "快取路徑", "Cache size": "快取大小",
@@ -255,6 +257,9 @@ const DATA_ZH_RULES = [
   [/^Repository (.+) is (\d+)% full \((.+) free of (.+)\)$/, "Repository $1 已使用 $2%（剩餘 $3，總容量 $4）"],
   [/^Restore points of (\d+) backups could not be read: (.*)\. Error: (.*)$/s, "無法讀取 $1 個備份的還原點: $2。錯誤: $3"],
   [/^(\d+) hosts?$/, "$1 台主機"],
+  [/^Proxy (.+) is offline$/, "Proxy $1 離線"],
+  [/^Proxy (.+): Veeam components are out of date; it takes no tasks until they are updated$/,
+    "Proxy $1 的 Veeam 元件已過期，更新前不會接任何 task"],
   // Job retention: "7 days", "14 restore points", "1 year"
   [/^(\d+) (day|week|month|year|restore point)s?$/, (_, n, u) => n + " " + { day: "天", week: "週", month: "個月", year: "年", "restore point": "個還原點" }[u]],
   // Where an IP address came from (hover details)
@@ -338,6 +343,10 @@ const SVG_STYLE = `
   .badgeT { fill:#fff; font-size:12px; font-weight:700; }
   .badge.unused { fill:#9aa5ae; }
   .node.unused .card { stroke-dasharray:5 3; }
+  /* Proxy state (details Status / Components): disabled grey, offline or components out of date red */
+  .node.st-off .card { fill:#f1f3f5; }
+  .node.st-off .name, .node.st-off .sub { fill:#8a949c; }
+  .node.st-bad:not(:hover):not(.hl) .card { stroke:#e0533d; stroke-width:2; }
   .gtitle { font-size:12px; fill:#7a858f; letter-spacing:.5px; }
   .legend text { font-size:12px; }
   .frame { fill:#f4f7f9; stroke:#c9d3db; stroke-dasharray:4 3; }
@@ -640,11 +649,13 @@ function render() {
     const usage = n.usage != null ? `<rect x="58" y="${H - 11}" width="${w - 72}" height="4" rx="2" fill="#e6eaec"/>
       <rect x="58" y="${H - 11}" width="${(w - 72) * Math.min(1, n.usage)}" height="4" rx="2" fill="${usageColor(n.usage)}"/>` : "";
     const unused = UNUSED.has(n.id);
+    const st = n.details?.Status === "Disabled" ? " st-off"
+      : n.details?.Status === "Offline" || n.details?.Components === "Out of date" ? " st-bad" : "";
     const badges = (n.badges || []).map(b => [b, ""]).concat(unused ? [["0", " unused"]] : [])
       .map(([b, c], k) => `<circle class="badge${c}" cx="${w - 6 - k * 26}" cy="0" r="12"/>
       <text class="badgeT" x="${w - 6 - k * 26}" y="4.5" text-anchor="middle">${esc(b)}</text>`).join("");
     const toggle = hasTiers(n) ? `<text class="more" x="${w - 10}" y="${H - 6}" text-anchor="end">${esc(t(openSobr.has(n.id) ? "hideTiers" : "showTiers"))}</text>` : "";
-    return `<g class="node${n.isCluster || hasTiers(n) ? " click" : ""}${unused ? " unused" : ""}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})">
+    return `<g class="node${n.isCluster || hasTiers(n) ? " click" : ""}${unused ? " unused" : ""}${st}" data-id="${esc(n.id)}" transform="translate(${n.x},${n.y})">
       <rect class="card" width="${w}" height="${H}" rx="8"/>
       <g transform="translate(10,${(H - 40) / 2})">${icon(n.kind, n.sub)}</g>
       <text class="name" x="58" y="${HAS_PLACE ? 22 : 27}">${esc(trunc(n.name, Math.round(21 * (w - 58) / (W - 58))))}</text>
