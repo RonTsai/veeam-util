@@ -284,7 +284,7 @@ python3 vbr_topology.py --from-raw out/vbr01_20261028-093012/vbr_raw.json
 | `--vcenter HOST` | vCenter address(es) to query, repeatable; default: the vCenters registered in VBR. If one rejects the login, the script asks for that vCenter's user and password (in a terminal only). |
 | `--pve-user` | Read Proxmox VE (clusters, VMs' nodes and disk sizes), e.g. `auditor@pve`, or an API token `auditor@pve!scan`. Without it Proxmox VE is not read. |
 | `--pve-password` | Proxmox VE password or token secret (or `PVE_PASSWORD`, or the prompt) |
-| `--pve HOST` | Proxmox VE node(s) to query (`host` or `host:port`, default port 8006), repeatable; default: the Proxmox VE hosts VBR knows |
+| `--pve HOST` | Proxmox VE node(s) to query (`host` or `host:port`, default port 8006), repeatable, one per cluster is enough; default: the hosts of the Proxmox VE workers (the REST API lists no other Proxmox VE hosts) |
 | `--placement-csv` | Manual component → host map |
 | `--from-raw` | Render from a saved `vbr_raw.json` instead of connecting |
 | `--lang` | Default report language: `zh-TW` (default) or `en` |

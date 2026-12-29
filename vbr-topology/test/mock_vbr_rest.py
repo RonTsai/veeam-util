@@ -295,6 +295,10 @@ class PveHandler(VbrHandler):
                 not (auth.startswith("PVEAPIToken=") and not auth.endswith("=bad")):
             return self.send_json({"data": None}, 401)
         u = urllib.parse.urlparse(self.path)
+        m = re.match(r"^/api2/json/nodes/([^/]+)/version$", u.path)
+        if m:   # each node's own version
+            v = (PVE.get("nodeVersions") or {}).get(urllib.parse.unquote(m.group(1)))
+            return self.send_json({"data": {"version": v}} if v else {"data": None}, 200 if v else 404)
         data = {"/api2/json/version": PVE.get("version"), "/api2/json/cluster/status": PVE.get("clusterStatus"),
                 "/api2/json/cluster/resources": PVE.get("vms") if "type=vm" in u.query else None}.get(u.path)
         if data is None:

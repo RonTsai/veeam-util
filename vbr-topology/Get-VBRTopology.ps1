@@ -414,9 +414,17 @@ if ($esxiVersions.Count -gt 1) {
 }
 # ---- Proxmox VE (only with -PveCredential / -PveCredentialMap; read-only: the login ticket, then GETs).
 # For each Proxmox VE host VBR has (one node per cluster): version, cluster members, VMs. Nodes VBR does not have get
-# a card of their own. $PveVm: lowercase VM name -> its node's card and disk bytes ($null when two VMs share a name);
-# $PveVmId: VM ID -> name ($null when two clusters use the ID)
+# a card of their own. $PveVm: lowercase VM name -> list of @{ card; size; vmid; cluster } (VMs of one name can be in
+# several clusters); $PveVmId: VM ID -> name ($null when two clusters use the ID)
 $PveVm = @{}; $PveVmId = @{}
+# The Proxmox VE VM of this name: with a VM ID the one with that ID, or none; else, when several clusters have one,
+# the one in the cluster the job names as its source; else the only one
+function Select-PveVm([string]$Name, [string]$VmId, $Sources) {
+    $c = @($PveVm[$Name.ToLower()] | Where-Object { $_ })
+    if ($VmId) { $c = @($c | Where-Object { $_.vmid -eq $VmId }) }
+    elseif ($c.Count -gt 1) { $c = @($c | Where-Object { $_.cluster -and @($Sources) -contains $_.cluster }) }
+    if ($c.Count -eq 1) { return $c[0] } else { return $null }
+}
 function Invoke-Pve([string]$Base, [string]$Path, $Auth, $Body) {
     $p = @{ Uri = "$Base/api2/json$Path"; TimeoutSec = 20; ErrorAction = "Stop" }
     if ($Body) { $p["Method"] = "Post"; $p["Body"] = $Body } else { $p["Method"] = "Get" }
@@ -440,6 +448,7 @@ if (($PveCredential -or $PveCredentialMap.Count) -and $pveHosts.Count) {
         [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
     }
     $pveSeen = @{}; $pveClusters = @{}
+    Write-Host "Querying Proxmox VE:"
     foreach ($ph in $pveHosts) {
         $hn = $ph.name
         if ($pveSeen.ContainsKey($hn.ToLower())) { continue }   # a node of a cluster already read
@@ -463,6 +472,12 @@ if (($PveCredential -or $PveCredentialMap.Count) -and $pveHosts.Count) {
         Write-Host ("  [OK]   {0,5:N1}s Proxmox VE {1,-15} {2}, {3}, {4} VMs" -f $sw.Elapsed.TotalSeconds, $hn, $ver, $(if ($cl) { "cluster $cl" } else { "standalone" }), $vms.Count)
         if ($cl -and $pveClusters.ContainsKey($cl)) { continue }
         if ($cl) { $pveClusters[$cl] = $true }
+        # Each node's own version: nodes of one cluster can run different versions
+        $nodeVer = @{}
+        foreach ($pn in $pnodes) {
+            if (-not $pn.name -or "$($pn.online)" -eq "0") { continue }
+            try { $nodeVer["$($pn.name)"] = "$((Invoke-Pve $base "/nodes/$([uri]::EscapeDataString("$($pn.name)"))/version" $auth).version)" } catch { }
+        }
         $cardOf = @{}
         foreach ($pn in $pnodes) {
             $keys = @("$($pn.name)", "$($pn.ip)" | Where-Object { $_ } | ForEach-Object { $_.ToLower() })
@@ -475,7 +490,8 @@ if (($PveCredential -or $PveCredentialMap.Count) -and $pveHosts.Count) {
                 $card = Add-Node $cid "ext_host" "$($pn.name)" "Proxmox VE · Source host" @() @{ Type = "ProxmoxNode"; Platform = "Proxmox VE" }
                 [void]$UsedHosts.Add($cid)
             }
-            if ($ver) { $card.sub = "Proxmox VE $ver · Source host"; $card.details["Version"] = $ver }
+            $nv = $(if ($nodeVer["$($pn.name)"]) { $nodeVer["$($pn.name)"] } else { $ver })
+            if ($nv) { $card.sub = "Proxmox VE $nv · Source host"; $card.details["Version"] = $nv }
             $card.details["PVE node"] = "$($pn.name)"
             if ($pn.ip -and -not $card.details["IP"]) { $card.details["IP"] = "$($pn.ip)" }
             if ($null -ne $pn.online) { $card.details["PVE status"] = $(if ("$($pn.online)" -eq "1") { "Online" } else { "Offline" }) }
@@ -485,7 +501,8 @@ if (($PveCredential -or $PveCredentialMap.Count) -and $pveHosts.Count) {
         foreach ($v in $vms) {
             $k = "$($v.name)".ToLower()
             if ($k -and $cardOf.ContainsKey("$($v.node)")) {
-                $PveVm[$k] = $(if ($PveVm.ContainsKey($k)) { $null } else { @{ card = $cardOf["$($v.node)"]; size = $v.maxdisk } })
+                if (-not $PveVm.ContainsKey($k)) { $PveVm[$k] = New-Object System.Collections.ArrayList }
+                [void]$PveVm[$k].Add(@{ card = $cardOf["$($v.node)"]; size = $v.maxdisk; vmid = "$($v.vmid)"; cluster = $cl })
             }
             $vid = "$($v.vmid)"
             if ($vid) { $PveVmId[$vid] = $(if ($PveVmId.ContainsKey($vid)) { $null } else { "$($v.name)" }) }
@@ -820,9 +837,11 @@ foreach ($j in $jobs) {
         $size = "$(Get-Prop $_ @('ApproxSizeString'))"; if ($size -match '^0(\.0+)?\s*[KMGTP]?B$') { $size = "" }
         # Plug-in platform objects (Nutanix AHV, Proxmox VE, HPE Morpheus VME) have no Location: use their host
         $loc = "$($_.Location)"; if (-not $loc) { $loc = "$(Get-Prop $_ @('Object.Host.Name'))" }
-        $oname = "$($_.Name)"
-        if ($isPve -and $oname -match '^[0-9a-fA-F-]{36}:(\d+)$' -and $PveVmId[$Matches[1]]) { $oname = $PveVmId[$Matches[1]] }
-        $pv = $(if ($isPve) { $PveVm[$oname.ToLower()] } else { $null })
+        $oname = "$($_.Name)"; $vmid = $null
+        if ($isPve -and $oname -match '^[0-9a-fA-F-]{36}:(\d+)$') { $vmid = $Matches[1]; if ($PveVmId[$vmid]) { $oname = $PveVmId[$vmid] } }
+        # The VM ID also ends a v2 object ID (v2:<ids>:<VM ID>), when VBR has one
+        if ($isPve -and -not $vmid -and "$(Get-Prop $_ @('Object.ObjectId', 'ObjectId'))" -match '^v2:.*:(\d+)$') { $vmid = $Matches[1] }
+        $pv = $(if ($isPve) { Select-PveVm $oname $vmid @($hosts) } else { $null })
         if ($pv) {
             $loc = $Nodes[$pv.card].name; $pveSrc.Add($pv.card)
             if (-not $size) { $size = Format-Size $pv.size }

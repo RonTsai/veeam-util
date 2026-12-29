@@ -90,6 +90,12 @@
       "status": "Available"
     },
     {
+      "id": "ms-pve3",
+      "name": "pve11.corp.local",
+      "type": "ProxmoxNode",
+      "status": "Available"
+    },
+    {
       "id": "ms-ahv1",
       "name": "ahv01.corp.local",
       "type": "NutanixCluster",
@@ -1312,7 +1318,8 @@
       "platformName": "Proxmox",
       "backupId": "b-pve",
       "platformId": "01208ee8-47fe-4ea8-8727-5115874da1ad",
-      "restorePointsCount": 1
+      "restorePointsCount": 1,
+      "objectId": "v2:0000aaaa-0000-4000-8000-0000000000010000bbbb-0000-4000-8000-000000000001:101"
     }
   ],
   "restorePoints": [
@@ -1496,7 +1503,52 @@
           "maxdisk": 107374182400,
           "template": 0
         }
-      ]
+      ],
+      "nodeVersions": {
+        "pve01": "8.4.1",
+        "pve02": "8.4.0"
+      }
+    },
+    "pve11.corp.local": {
+      "version": {
+        "version": "9.1.2",
+        "release": "9.1",
+        "repoid": "0000000000000000"
+      },
+      "clusterStatus": [
+        {
+          "type": "cluster",
+          "id": "cluster",
+          "name": "pveclu02",
+          "nodes": 1,
+          "quorate": 1,
+          "version": 1
+        },
+        {
+          "type": "node",
+          "id": "node/pve11",
+          "name": "pve11",
+          "ip": "10.0.0.41",
+          "nodeid": 1,
+          "online": 1,
+          "local": 1
+        }
+      ],
+      "vms": [
+        {
+          "id": "qemu/201",
+          "vmid": 201,
+          "name": "pve-vm01",
+          "node": "pve11",
+          "type": "qemu",
+          "status": "running",
+          "maxdisk": 21474836480,
+          "template": 0
+        }
+      ],
+      "nodeVersions": {
+        "pve11": "9.1.2"
+      }
     }
   }
 }

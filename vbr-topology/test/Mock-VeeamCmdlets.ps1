@@ -23,6 +23,7 @@ foreach ($s in @(@("esx1", "esx01.corp.local", "8.0.3 build-24280767"), @("esx2"
 }
 # Plug-in platforms: the platform ID is only in the physical host name
 foreach ($s in @(@("pve", "pve01.corp.local", "01208ee8-47fe-4ea8-8727-5115874da1ad"), @("pve2", "pve02.corp.local", "01208ee8-47fe-4ea8-8727-5115874da1ad"),
+                 @("pve3", "pve11.corp.local", "01208ee8-47fe-4ea8-8727-5115874da1ad"),
                  @("ahv", "ahv01.corp.local", "799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2"),
                  @("vme", "VMECluster", "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52"), @("ext", "other01.corp.local", "00000000-1111-2222-3333-444444444444"))) {
     $phys = "ExternalInfrastructureOfServer_$(gid ($s[0] + 'p'))_platform_$($s[2])"
@@ -449,8 +450,8 @@ function Find-VBRHvEntity($Server) { }
 # "bad" is rejected; an API token (user name with "!") is sent as an Authorization header
 function Invoke-RestMethod {
     param([string]$Uri, [string]$Method = "Get", $Body, $Headers, $WebSession, [int]$TimeoutSec, [switch]$SkipCertificateCheck)
-    if ($Uri -notmatch '^https://[^/]+:8006/api2/json(/[^?]*)(\?.*)?$') { throw "Mock Invoke-RestMethod: unexpected URI $Uri" }
-    $path = $Matches[1]; $query = "$($Matches[2])"
+    if ($Uri -notmatch '^https://([^/:]+):8006/api2/json(/[^?]*)(\?.*)?$') { throw "Mock Invoke-RestMethod: unexpected URI $Uri" }
+    $pveHost = $Matches[1]; $path = $Matches[2]; $query = "$($Matches[3])"
     if ($path -eq "/access/ticket") {
         if ($Body.password -eq "bad") { throw "The remote server returned an error: (401) authentication failure." }
         return [pscustomobject]@{ data = [pscustomobject]@{ ticket = "PVE:mock@pve:0000::ticket"; username = $Body.username } }
@@ -458,12 +459,26 @@ function Invoke-RestMethod {
     $ok = ($Headers -and "$($Headers.Authorization)" -match '^PVEAPIToken=' -and "$($Headers.Authorization)" -notmatch '=bad$') -or
           ($WebSession -and "$($WebSession.Cookies.GetCookieHeader([uri]$Uri))" -match 'PVEAuthCookie=PVE:mock@pve')
     if (-not $ok) { throw "The remote server returned an error: (401) No ticket." }
-    $data = switch ($path) {
-        "/version" { [pscustomobject]@{ version = "8.4.1"; release = "8.4" } }
-        "/cluster/status" { @([pscustomobject]@{ type = "cluster"; name = "pveclu01"; nodes = 2; quorate = 1 },
+    # pve11: a second cluster (pveclu02) with a VM of the same name as one in pveclu01
+    if ($pveHost -like "pve11*") {
+        $data = switch -Regex ($path) {
+            '^/version$' { [pscustomobject]@{ version = "9.1.2"; release = "9.1" } }
+            '^/nodes/pve11/version$' { [pscustomobject]@{ version = "9.1.2" } }
+            '^/cluster/status$' { @([pscustomobject]@{ type = "cluster"; name = "pveclu02"; nodes = 1; quorate = 1 },
+                                    [pscustomobject]@{ type = "node"; name = "pve11"; ip = "10.0.0.41"; nodeid = 1; online = 1 }) }
+            '^/cluster/resources$' { @([pscustomobject]@{ vmid = 201; name = "pve-vm01"; node = "pve11"; type = "qemu"; status = "running"; maxdisk = 21474836480; template = 0 }) }
+            default { throw "The remote server returned an error: (501) Not Implemented." }
+        }
+        return [pscustomobject]@{ data = $data }
+    }
+    $data = switch -Regex ($path) {
+        '^/nodes/pve01/version$' { [pscustomobject]@{ version = "8.4.1" } }
+        '^/nodes/pve02/version$' { [pscustomobject]@{ version = "8.4.0" } }
+        '^/version$' { [pscustomobject]@{ version = "8.4.1"; release = "8.4" } }
+        '^/cluster/status$' { @([pscustomobject]@{ type = "cluster"; name = "pveclu01"; nodes = 2; quorate = 1 },
                               [pscustomobject]@{ type = "node"; name = "pve01"; ip = "10.0.0.31"; nodeid = 1; online = 1 },
                               [pscustomobject]@{ type = "node"; name = "pve02"; ip = "10.0.0.32"; nodeid = 2; online = 1 }) }
-        "/cluster/resources" { if ($query -match 'type=vm') {
+        '^/cluster/resources$' { if ($query -match 'type=vm') {
             @([pscustomobject]@{ vmid = 101; name = "pve-vm01"; node = "pve01"; type = "qemu"; status = "running"; maxdisk = 34359738368; template = 0 },
               [pscustomobject]@{ vmid = 102; name = "pve-worker01"; node = "pve02"; type = "qemu"; status = "stopped"; maxdisk = 107374182400; template = 0 }) } }
         default { throw "The remote server returned an error: (501) Not Implemented." }

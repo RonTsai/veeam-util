@@ -121,7 +121,8 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   `--pve-user`).
 - With Proxmox VE credentials: VMs without the QEMU guest agent show no IP; which worker a job uses is still unknown;
   a VM that has moved to another node since its last backup links from its current node. Nutanix AHV and HPE Morpheus
-  VME are not read from their own APIs.
+  VME are not read from their own APIs. Python reads only the clusters of the workers' hosts (the VBR REST API lists
+  no other Proxmox VE hosts): give the others with `--pve`.
 - Plug-in platform jobs (Nutanix AHV, Proxmox VE, HPE Morpheus VME): PowerShell reads their retention and GFS
   from `Get-VBRJob`; the VBR console may fail to open these jobs' settings, so the values could not be checked
   against it.
@@ -210,8 +211,12 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   cluster, as vSphere clusters are (frame, collapsed card); node cards show the PVE version, IP and online state; the
   objects of Proxmox VE jobs show the node they run on and their disk size; Proxmox VE replica objects show the VM name
   instead of `<id>:<VM ID>`; and plug-in jobs link the nodes their VMs run on (automatic) instead of every node of the
-  platform (inferred). Python, which gets no plug-in hosts from the VBR REST API on older versions, draws the nodes
-  from the Proxmox VE API. A node that cannot be read adds a warning; the scan goes on.
+  platform (inferred). Each node shows its own version (`GET /nodes/<node>/version`). VMs of the same name in two
+  clusters are told apart by the VM ID at the end of VBR's object ID (`v2:...:<VM ID>`), else (PowerShell) by the
+  cluster the job names as its source; when neither settles it, the VM is not matched. Python, which gets no
+  plug-in hosts from the VBR REST API on older versions, draws the nodes from the Proxmox VE API, named as VBR names
+  the worker's host when the short names match; it also places a Proxmox VE worker on the node its VM runs on
+  ("Proxmox VE: <node>") instead of where its host runs. A node that cannot be read adds a warning; the scan goes on.
 
 ### Changed
 

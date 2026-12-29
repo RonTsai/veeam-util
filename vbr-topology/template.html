@@ -228,7 +228,7 @@ const DATA_ZH = {
   "Object storage": "物件儲存",
   "Hosts": "主機",
   "Connection mode": "連線模式",
-  "PVE node": "PVE node", "PVE status": "PVE 狀態", "Online": "線上", "Nodes": "Node", "Cluster": "Cluster",
+  "PVE node": "PVE node", "Version": "版本", "Proxmox VE VM": "Proxmox VE VM", "PVE status": "PVE 狀態", "Online": "線上", "Nodes": "Node", "Cluster": "Cluster",
   "Status": "狀態", "Available": "可用", "Unavailable": "無法連線", "Disabled": "已停用", "Offline": "離線",
   "Components": "Veeam 元件", "Up to date": "已是最新", "Out of date": "已過期", "Not readable with PowerShell": "PowerShell 讀不到",
   "Retention (days)": "保留天數",
@@ -450,7 +450,7 @@ function render() {
     hs.forEach(h => alias[h.id] = id);
     const pf = hs[0].cluster.platform;
     EXTRA.push({ id, kind: hs[0].kind, name: hs[0].cluster.name, cluster: hs[0].cluster,
-      sub: `${pf || "vSphere"} cluster · ${hs.length} ${pf ? "node" : "host"}${hs.length > 1 ? "s" : ""}`,
+      sub: `${pf === "Proxmox VE" ? "PVE" : pf || "vSphere"} cluster · ${hs.length} ${pf ? "node" : "host"}${hs.length > 1 ? "s" : ""}`,
       isCluster: true, badges: [], w: W, placeLabel: t("clusterExpand"),
       details: pf ? { Platform: pf, Nodes: hs.map(h => h.name).join(", ") } : { vCenter: hs[0].cluster.vcenter, Hosts: hs.map(h => h.name).join(", ") } });
   });
@@ -646,7 +646,7 @@ function render() {
       <text class="place" x="62" y="57">${esc(trunc(td(chip), Math.round(30 * (w - 66) / (W - 66))))}</text>`;
     if (!n.placement) return "";
     const p = n.placement, unk = !p.host;
-    const label = unk ? t("unknownHost") : `${p.platform === "hv" ? "Hyper-V" : "ESXi"}: ${p.host}`;
+    const label = unk ? t("unknownHost") : `${{ hv: "Hyper-V", pve: "Proxmox VE" }[p.platform] || "ESXi"}: ${p.host}`;
     return `<rect class="placeChip${unk ? " unknown" : ""}" x="56" y="45" width="${w - 66}" height="16" rx="4"/>
       <text class="place${unk ? " unknown" : ""}" x="62" y="57">${esc(trunc(label, Math.round(30 * (w - 66) / (W - 66))))}</text>`;
   };

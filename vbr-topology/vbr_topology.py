@@ -1051,6 +1051,14 @@ def collect_pve(args, raw, password):
             raw["_errors"][f"Proxmox VE {t}"] = str(e)
             print(f"  [skip] {lap()} Proxmox VE {t:<15} {e}")
             continue
+        # Each node's own version: nodes of one cluster can run different versions
+        data["nodeVersions"] = {}
+        for n in data["clusterStatus"]:
+            if n.get("type") == "node" and n.get("name") and n.get("online") != 0:
+                try:
+                    data["nodeVersions"][n["name"]] = (pc.get(f"/nodes/{urllib.parse.quote(n['name'])}/version") or {}).get("version")
+                except Exception:  # noqa: BLE001  (kept: the version of the node we asked)
+                    pass
         raw["pve"][t] = data
         for n in data["clusterStatus"]:
             if n.get("type") == "node":
@@ -1069,10 +1077,12 @@ def pve_inventory(raw):
     for addr, d in (raw.get("pve") or {}).items():
         st = d.get("clusterStatus") or []
         cl = next((n.get("name") for n in st if n.get("type") == "cluster"), None)
-        nodes = [{"name": n.get("name"), "ip": n.get("ip"), "online": n.get("online")} for n in st if n.get("type") == "node"]
+        nv = d.get("nodeVersions") or {}
+        nodes = [{"name": n.get("name"), "ip": n.get("ip"), "online": n.get("online"), "version": nv.get(n.get("name"))}
+                 for n in st if n.get("type") == "node"]
         if not nodes:
             nodes = sorted({v.get("node") for v in d.get("vms") or [] if v.get("node")}) or [addr]
-            nodes = [{"name": n, "ip": None, "online": None} for n in nodes]
+            nodes = [{"name": n, "ip": None, "online": None, "version": None} for n in nodes]
         key = cl or addr
         if key in seen:
             continue
@@ -1595,7 +1605,14 @@ def build_model(raw, csv_rows=()):
 
     # ---- Proxmox VE (read with --pve-user): each node's card (the REST API lists no plug-in hosts, so the card
     # is added when VBR has none of that name or IP), its cluster, version, and the node and disk size of each VM
-    pve_vm = {}   # lowercase VM name -> (card id of its node, disk bytes); None when two VMs share the name
+    # lowercase VM name -> [{card, size, vmid, cluster}]: VMs of the same name can be in several clusters
+    pve_vm = {}
+    # The REST API names Proxmox VE hosts only as workers' hosts (and --pve): a card named after the PVE node gets
+    # that full name when its short name is the node's (pve01 -> pve01.corp.local)
+    pve_full = {}
+    for x in [st.get("hostName") for st in raw.get("proxyStates") or [] if st.get("type") == "PVE"] + list(raw.get("pve") or {}):
+        if x and not _is_ip(re.sub(r":\d+$", "", x)):
+            pve_full.setdefault(_lc(re.sub(r":\d+$", "", x)).split(".")[0], re.sub(r":\d+$", "", x))
     for pc in pve_inventory(raw):
         card_of = {}
         for pn in pc["nodes"]:
@@ -1603,11 +1620,13 @@ def build_model(raw, csv_rows=()):
             card = next((n for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == "Proxmox VE"
                          and (_lc(n["name"]) in keys or _lc(n["name"]).split(".")[0] in keys)), None)
             if not card:
-                card = add_node(f"pve:{_lc(pc['cluster'] or pc['address'])}:{_lc(pn['name'])}", "ext_host", pn["name"],
+                card = add_node(f"pve:{_lc(pc['cluster'] or pc['address'])}:{_lc(pn['name'])}", "ext_host",
+                                pve_full.get(_lc(pn["name"]), pn["name"]),
                                 "Proxmox VE · Source host", details={"Type": "ProxmoxNode", "Platform": "Proxmox VE"})
-            if pc["version"]:
-                card["sub"] = f"Proxmox VE {pc['version']} · Source host"
-                card["details"]["Version"] = pc["version"]
+            ver = pn.get("version") or pc["version"]
+            if ver:
+                card["sub"] = f"Proxmox VE {ver} · Source host"
+                card["details"]["Version"] = ver
             card["details"].update({"PVE node": pn["name"], "IP": card["details"].get("IP") or pn["ip"],
                                     "PVE status": {1: "Online", 0: "Offline"}.get(pn["online"])})
             if pc["cluster"]:
@@ -1617,7 +1636,18 @@ def build_model(raw, csv_rows=()):
         for v in pc["vms"]:
             k = _lc(v.get("name"))
             if k and v.get("node") in card_of:
-                pve_vm[k] = None if k in pve_vm else (card_of[v["node"]], v.get("maxdisk"))
+                pve_vm.setdefault(k, []).append({"card": card_of[v["node"]], "size": v.get("maxdisk"),
+                                                 "vmid": str(v.get("vmid")), "cluster": pc["cluster"]})
+
+    def pve_pick(name, vmid=None):
+        """
+        The Proxmox VE VM of this name: with a VM ID (the end of a v2:...:<VM ID> object ID) the one with that ID, or
+        none; without, the only VM of that name, or none when several clusters have one.
+        """
+        c = pve_vm.get(_lc(name)) or []
+        if vmid:
+            c = [x for x in c if x["vmid"] == str(vmid)]
+        return c[0] if len(c) == 1 else None
 
     def host_name(hid):
         return (servers.get(hid) or {}).get("name") if hid else None
@@ -1649,9 +1679,15 @@ def build_model(raw, csv_rows=()):
         status = proxy_status(st.get("isDisabled"), st.get("isOnline"))
         comps = {True: "Out of date", False: "Up to date"}.get(st.get("isOutOfDate"))
         name = st.get("name") or st.get("hostName") or "worker"
-        add_node(st["id"], "proxy", name, PROXY_LABELS.get(t, f"{t} worker" if t else "Worker"), badges=["M"],
-                 details={"Type": t, "Host": st.get("hostName"), "Status": status, "Components": comps,
-                          "Description": st.get("description"), "_ptype": t})
+        wc = add_node(st["id"], "proxy", name, PROXY_LABELS.get(t, f"{t} worker" if t else "Worker"), badges=["M"],
+                      details={"Type": t, "Host": st.get("hostName"), "Status": status, "Components": comps,
+                               "Description": st.get("description"), "_ptype": t})
+        # A Proxmox VE worker is a VM on a Proxmox VE node (--pve-user): placed there, not where its Host runs
+        pv = pve_pick(name) if t == "PVE" else None
+        if pv:
+            wc["placement"] = {"host": nodes[pv["card"]]["name"], "vm": name, "source": "Proxmox VE VM", "platform": "pve"}
+            wc["runsOn"] = pv["card"]
+            wc["details"].update({"VM name": name, "Runs on": nodes[pv["card"]]["name"], "Matched by": "Proxmox VE VM"})
         warnings.extend(proxy_warnings(name, status, comps))
 
     # ---- WAN accelerators
@@ -2025,6 +2061,7 @@ def build_model(raw, csv_rows=()):
         backup_ids_of.setdefault(b.get("jobId"), []).append(b.get("id"))
     for jid, pj in plugin_jobs.items():
         newest = {}  # VM name -> its newest backup time (None when no file gives a time)
+        vmid_of = {}  # VM name -> the Proxmox VE VM ID of its newest backup's object (object ID v2:...:<VM ID>)
         sizes = {}   # VM name -> its size
         for bid in backup_ids_of.get(jid, []):
             for f in (raw.get("backupFiles") or {}).get(bid) or []:
@@ -2035,26 +2072,29 @@ def build_model(raw, csv_rows=()):
                     o = obj_names.get(oid) or {}
                     if o.get("name"):
                         sizes[o["name"]] = max(sizes.get(o["name"], 0), vm_sizes.get((o.get("platformId"), o["name"]), 0))
+                        m = re.match(r"^v2:.*:(\d+)$", o.get("objectId") or "")
                         if o["name"] not in newest:
                             pj.setdefault("types", {})[o["name"]] = o.get("type")
                             newest[o["name"]] = t
+                            vmid_of[o["name"]] = m and m.group(1)
                         elif t and (newest[o["name"]] is None or t > newest[o["name"]]):
                             newest[o["name"]] = t
+                            vmid_of[o["name"]] = m and m.group(1)
         last = max([t for t in newest.values() if t], default=None)
         objs = []
         for n, t in newest.items():
             if last and t and last - t > dt.timedelta(days=1):
                 continue
             # Proxmox VE VMs: node and disk size from Proxmox VE (--pve-user)
-            pv = pve_vm.get(_lc(n)) if pj["platform"] == "Proxmox VE" else None
-            size = size_str(sizes.get(n)) or (size_str(pv[1]) if pv else None)
+            pv = pve_pick(n, vmid_of.get(n)) if pj["platform"] == "Proxmox VE" else None
+            size = size_str(sizes.get(n)) or (size_str(pv["size"]) if pv else None)
             o = {"name": n, "type": "Virtual Machine" if pj["types"][n] == "VM" else pj["types"][n] or "",
-                 "location": nodes[pv[0]]["name"] if pv else "", "size": size or "", "excluded": False}
+                 "location": nodes[pv["card"]]["name"] if pv else "", "size": size or "", "excluded": False}
             una = dict({} if pv else {"location": "pluginObjectLocation"}, **({} if size else {"size": "restObjectSize"}))
             if una:
                 o["unavailable"] = una
             if pv:
-                pj.setdefault("pveNodes", set()).add(pv[0])
+                pj.setdefault("pveNodes", set()).add(pv["card"])
             objs.append(o)
         # REST 1.3-rev3 lists them in /jobs/states, which gives their state
         disabled = state_disabled(jid)
@@ -2330,7 +2370,7 @@ def find_placement(names, place_by, place_short):
 def apply_placement(nodes, by_name, place_by, place_short, add_node, conn_host):
     """Set placement / runsOn on every component; create ESXi nodes discovered via vCenter."""
     for n in list(nodes.values()):
-        if n["kind"] not in ("backup", "em", "vone", "proxy", "repo", "server"):
+        if n["kind"] not in ("backup", "em", "vone", "proxy", "repo", "server") or n.get("placement"):
             continue
         # A repository whose Host is a connection mode (dedup appliance, NAS share): the data goes through
         # gateway servers, the appliance itself is not a VM VBR knows, so it is not placed (no "Runs on")
