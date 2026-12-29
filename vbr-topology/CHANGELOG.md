@@ -114,12 +114,14 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   jobs show the size stored in the job (`ApproxSize`), which is not updated when the VM grows.
 - VMware containers in a job (clusters, folders, resource pools) show `ApproxSizeString`, the size when they were
   added to the job, which VBR does not update. Their VMs' sizes are read again from the inventory.
-- Proxmox VE replica jobs list their VMs as `<id>:<VM ID>` (for example `a1b2c3d4-...:102`): the job objects carry
-  no VM name, and their IDs match no object of the Proxmox VE backups.
-- Plug-in platform hosts are drawn as `Get-VBRServer` returns them. Proxmox VE nodes are separate cards, not
-  grouped into the clusters the console shows (Managed Servers > Proxmox VE > Clusters): neither PowerShell
-  nor the REST API gives that relation. A job whose source is a cluster name gets inferred links from every
-  node of the platform, including the nodes of other clusters.
+- Without Proxmox VE credentials: Proxmox VE replica jobs list their VMs as `<id>:<VM ID>` (for example
+  `a1b2c3d4-...:102`), Proxmox VE nodes are separate cards, not grouped into the clusters the console shows (Managed
+  Servers > Proxmox VE > Clusters), and a job whose source is a cluster name gets inferred links from every node of
+  the platform. Neither PowerShell nor the VBR REST API gives these; the Proxmox VE API does (see `-PveCredential` /
+  `--pve-user`).
+- With Proxmox VE credentials: VMs without the QEMU guest agent show no IP; which worker a job uses is still unknown;
+  a VM that has moved to another node since its last backup links from its current node. Nutanix AHV and HPE Morpheus
+  VME are not read from their own APIs.
 - Plug-in platform jobs (Nutanix AHV, Proxmox VE, HPE Morpheus VME): PowerShell reads their retention and GFS
   from `Get-VBRJob`; the VBR console may fail to open these jobs' settings, so the values could not be checked
   against it.
@@ -201,6 +203,15 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   lists them although `/proxies` does not: a card in Backup proxies with their host and state, without data-flow
   links (the REST API does not say which jobs use them) and never marked as not used. Its warning about
   plug-in platform proxies says so instead of "cannot be read through PowerShell or the REST API".
+- Both: optional Proxmox VE API reads (PowerShell `-PveCredential` / `-PveCredentialMap`, Python `--pve-user`,
+  `--pve-password` or `PVE_PASSWORD`, `--pve HOST`). Without them Proxmox VE is not read and nothing is asked. With
+  them, each Proxmox VE node is read on port 8006 (`POST /access/ticket`, or an API token, then `GET /version`,
+  `/cluster/status`, `/cluster/resources?type=vm`; a PVEAuditor account is enough): nodes are grouped into their
+  cluster, as vSphere clusters are (frame, collapsed card); node cards show the PVE version, IP and online state; the
+  objects of Proxmox VE jobs show the node they run on and their disk size; Proxmox VE replica objects show the VM name
+  instead of `<id>:<VM ID>`; and plug-in jobs link the nodes their VMs run on (automatic) instead of every node of the
+  platform (inferred). Python, which gets no plug-in hosts from the VBR REST API on older versions, draws the nodes
+  from the Proxmox VE API. A node that cannot be read adds a warning; the scan goes on.
 
 ### Changed
 

@@ -1,7 +1,7 @@
 """
 Minimal HTTPS mock of the VBR REST API (and the EM REST API) for offline tests.
 
-  python3 test/mock_vbr_rest.py <cert.pem> <key.pem> <vbr_port> <em_port> [<vcenter_port>]
+  python3 test/mock_vbr_rest.py <cert.pem> <key.pem> <vbr_port> <em_port> [<vcenter_port> [<pve_port>]]
 
 Env: MOCK_IP_PROXY=1 registers one proxy by IP; MOCK_VC_OLD=1 makes vCenter serve only /rest;
 MOCK_JOBS_500=1 makes /jobs fail with HTTP 500 for any page that holds the third job (as VBR does for a job it
@@ -11,7 +11,8 @@ HPE Morpheus VME / Hyper-V replication jobs in /jobs/states, /jobs failing on th
 for plug-in jobs, 500 for the Hyper-V replication job, whose type is Unknown), corrupted restore points, the
 Application Backup Repository endpoint, a file share backup without backup files, a disabled job whose state has
 a result but no lastRun, and a Hyper-V VM in a cluster (the member host only in its urn).
-The vCenter mock rejects the password "bad".
+The vCenter mock rejects the password "bad". The Proxmox VE mock (sample_raw.json "pve") rejects it too, and accepts
+an API token (Authorization: PVEAPIToken=...) or the ticket cookie.
 
 Serves the objects from sample_raw.json plus a legacy vSphere inventory.
 """
@@ -275,6 +276,32 @@ class VCenterHandler(VbrHandler):
         self.send_json({}, 404)
 
 
+PVE = next(iter((RAW.get("pve") or {}).values()), {})
+
+
+class PveHandler(VbrHandler):
+    def do_POST(self):
+        if self.path == "/api2/json/access/ticket":
+            form = urllib.parse.parse_qs(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode())
+            if (form.get("password") or [""])[0] in ("", "bad"):
+                return self.send_json({"data": None}, 401)
+            return self.send_json({"data": {"ticket": "PVE:mock@pve:0000::ticket", "CSRFPreventionToken": "x",
+                                            "username": form["username"][0]}})
+        self.send_json({"data": None}, 501)
+
+    def do_GET(self):
+        auth = self.headers.get("Authorization", "")
+        if "PVEAuthCookie=PVE:mock@pve" not in self.headers.get("Cookie", "") and \
+                not (auth.startswith("PVEAPIToken=") and not auth.endswith("=bad")):
+            return self.send_json({"data": None}, 401)
+        u = urllib.parse.urlparse(self.path)
+        data = {"/api2/json/version": PVE.get("version"), "/api2/json/cluster/status": PVE.get("clusterStatus"),
+                "/api2/json/cluster/resources": PVE.get("vms") if "type=vm" in u.query else None}.get(u.path)
+        if data is None:
+            return self.send_json({"data": None}, 501)
+        self.send_json({"data": data})
+
+
 def serve(handler, port, ctx):
     ThreadingHTTPServer.request_queue_size = 64   # the collectors send up to 8 parallel requests
     srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
@@ -288,5 +315,7 @@ if __name__ == "__main__":
     ctx.load_cert_chain(cert, key)
     if len(sys.argv) > 5:
         threading.Thread(target=serve, args=(VCenterHandler, int(sys.argv[5]), ctx), daemon=True).start()
+    if len(sys.argv) > 6:
+        threading.Thread(target=serve, args=(PveHandler, int(sys.argv[6]), ctx), daemon=True).start()
     threading.Thread(target=serve, args=(EmHandler, em_port, ctx), daemon=True).start()
     serve(VbrHandler, vbr_port, ctx)

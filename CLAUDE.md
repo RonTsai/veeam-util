@@ -27,10 +27,12 @@ The maintainer's personal working rules and lab notes are in `CLAUDE.local.md` (
 ## vbr-topology design rules
 
 - **Read-only.** Only `Get-*` / `Find-*` cmdlets, and only REST reads (plus login / logout, and the
-  read-only inventory browser POST). Never add anything that changes VBR or vCenter.
+  read-only inventory browser POST). Proxmox VE (only with `-PveCredential` / `--pve-user`; without them it is not
+  read and nothing is asked): only `POST /access/ticket` and GETs. Never add anything that changes VBR, vCenter or
+  Proxmox VE.
 - **Keep the two collectors in parity.** Both produce the same model:
   - `nodes[]`: `id, kind, name, sub, badges, details`, optionally `placement, runsOn, usage,
-    inSobr, extents, capacity, archive, placeLabel, cluster` (`cluster`: `{name, vcenter}` on ESXi hosts;
+    inSobr, extents, capacity, archive, placeLabel, cluster` (`cluster`: `{name, vcenter}` on ESXi hosts, `{name, platform}` on Proxmox VE nodes;
     `capacity` / `archive`: a SOBR's object storage node ids)
   - `kind` is one of `backup, em, vone, agent, hv_host, vi_host, ext_host, proxy, repo, sobr, object, server`
     (`ext_host`: plug-in platforms such as Proxmox VE; PowerShell only, the REST API does not return them)
@@ -90,6 +92,8 @@ EM_REST_PORT=19398 VBR_PASSWORD=x VCENTER_PASSWORD=x python3 vbr_topology.py --h
 
 Mock env switches: `MOCK_IP_PROXY`, `MOCK_VC_OLD`, `MOCK_EMPTY_PARENT`, `MOCK_NO_LEGACY`, `MOCK_NO_BROWSER`,
 `MOCK_JOBS_500`, `MOCK_REV3` (REST 1.3-rev3, as on VBR v13.2).
+Proxmox VE: a 6th port for `mock_vbr_rest.py` (then `--pve-user auditor@pve --pve localhost:<port>`, `PVE_PASSWORD=x`);
+in PowerShell, `Mock-VeeamCmdlets.ps1` fakes the API for `-PveCredential` (password "bad" is rejected).
 Check the report in both languages (`topology.html?lang=en` / `?lang=zh`) with Playwright.
 
 Check a result (both collectors' models side by side, and both report pages in headless Chrome: legend and cards

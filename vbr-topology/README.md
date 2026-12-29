@@ -10,6 +10,8 @@
 >   (`Get-VM`).
 > - Python: only REST `GET` requests, plus login / logout and the inventory browser query
 >   (a `POST` that only reads data). With `--vcenter-user`, vCenter is only read (hosts, VMs, guest identity).
+> - Proxmox VE (both, only with `-PveCredential` / `--pve-user`): only the login (`POST /access/ticket`) and `GET`
+>   requests. A PVEAuditor account or API token is enough.
 
 ![VBR topology report: architecture diagram](https://raw.githubusercontent.com/RonTsai/veeam-util/main/vbr-topology/docs/images/report-en.png)
 
@@ -206,6 +208,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 | `-VCenterUser` | vCenter user name for `-UsePowerCLI`; the script then asks only for the password |
 | `-VCenterCredential` | vCenter credentials as a `PSCredential` (skips the prompt), e.g. for scheduled runs |
 | `-VCenterCredentialMap` | Per-vCenter credentials, e.g. `@{ "vc01.corp.local" = $cred1; "vc02.corp.local" = $cred2 }` |
+| `-PveCredential` | Proxmox VE login (`PSCredential`; a user name with `!`, such as `auditor@pve!scan`, is an API token and the password its secret). Reads clusters, VMs' nodes and disk sizes from each Proxmox VE node (port 8006). Without it Proxmox VE is not read. |
+| `-PveCredentialMap` | Per-node Proxmox VE logins, e.g. `@{ "pve01.corp.local" = $cred1 }` |
 | `-Language` | Default report language: `zh-TW` (default) or `en` |
 | `-Template` | Path to `template.html` (default: next to the script) |
 
@@ -236,6 +240,8 @@ warning at the top of the report.
   they are not shown. Plug-in jobs link the source host straight to the repository; when the job's
   source is not a registered host (for example a Proxmox cluster name), every host of that platform
   gets an inferred (dashed) link.
+- With `-PveCredential`, the Proxmox VE API adds what VBR does not give: nodes grouped by cluster, the node
+  and disk size of each VM, the names of replicated VMs, and links from the nodes the job's VMs run on.
 
 ### Enterprise Manager / Veeam ONE
 
@@ -276,6 +282,9 @@ python3 vbr_topology.py --from-raw out/vbr01_20261028-093012/vbr_raw.json
 | `--vcenter-user` | Query vCenter directly for component hosts. A read-only vCenter account is enough. |
 | `--vcenter-password` | vCenter password (or `VCENTER_PASSWORD`, or the prompt) |
 | `--vcenter HOST` | vCenter address(es) to query, repeatable; default: the vCenters registered in VBR. If one rejects the login, the script asks for that vCenter's user and password (in a terminal only). |
+| `--pve-user` | Read Proxmox VE (clusters, VMs' nodes and disk sizes), e.g. `auditor@pve`, or an API token `auditor@pve!scan`. Without it Proxmox VE is not read. |
+| `--pve-password` | Proxmox VE password or token secret (or `PVE_PASSWORD`, or the prompt) |
+| `--pve HOST` | Proxmox VE node(s) to query (`host` or `host:port`, default port 8006), repeatable; default: the Proxmox VE hosts VBR knows |
 | `--placement-csv` | Manual component → host map |
 | `--from-raw` | Render from a saved `vbr_raw.json` instead of connecting |
 | `--lang` | Default report language: `zh-TW` (default) or `en` |
@@ -313,6 +322,10 @@ The Python version shows the vCenter version (with `--vcenter-user`), but not ES
 platform hosts (Proxmox VE, Nutanix AHV, HPE Morpheus VME): the VBR REST API does not return them. Proxmox
 VE and Nutanix AHV jobs are listed from their backups (`/backups`: name and repository, without state,
 sources or objects). Use the PowerShell version for the rest.
+
+Proxmox VE API, with `--pve-user` (port 8006): `POST /api2/json/access/ticket` (login; not with an API
+token), `GET /api2/json/version`, `/cluster/status`, `/cluster/resources?type=vm`. It adds the Proxmox VE nodes,
+grouped by cluster, and the node and disk size of each VM in Proxmox VE jobs.
 
 ### Enterprise Manager
 
@@ -379,7 +392,8 @@ Without PowerCLI, the script falls back to the Veeam inventory automatically.
   Data Mover itself. Off-host mode goes through the proxy.
 - **Plug-in job** (Proxmox VE, Nutanix AHV, HPE Morpheus VME, PowerShell only): source host → repository,
   since the plug-in proxies cannot be read. When the job's source is not a registered host (for example a
-  Proxmox cluster name), every host of that platform gets an inferred (dashed) link.
+  Proxmox cluster name), every host of that platform gets an inferred (dashed) link. With Proxmox VE
+  credentials (both versions), the nodes the job's VMs run on are linked instead (automatic).
 - **Agent job**: protection group → repository
 - **Application plug-in job** (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint; Python with REST
   1.3-rev3 only):
@@ -460,6 +474,10 @@ job's **Exclusions** list; for file share jobs, the **File masks** (include and 
 
 # With fake PowerCLI as well (the vCenter password "bad" is rejected)
 . .\test\Mock-PowerCLI.ps1; .\Get-VBRTopology.ps1 -Server vbr01.corp.local -OutDir .\test\out_ps -NoTimestamp -UsePowerCLI
+
+# With the fake Proxmox VE API (in Mock-VeeamCmdlets.ps1; the password "bad" is rejected)
+$p = New-Object PSCredential("auditor@pve", (ConvertTo-SecureString "x" -AsPlainText -Force))
+.\Get-VBRTopology.ps1 -Server vbr01.corp.local -OutDir .\test\out_ps -NoTimestamp -PveCredential $p
 ```
 
 Use a new PowerShell window afterwards: the fake cmdlets stay loaded and hide the real Veeam ones until
@@ -471,9 +489,10 @@ python3 vbr_topology.py --from-raw sample_raw.json --out demo_out --no-timestamp
 
 # Python: HTTPS mock of the VBR, EM and vCenter REST APIs (needs a self-signed cert)
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=localhost
-python3 test/mock_vbr_rest.py cert.pem key.pem 19419 19398 19443 &   # VBR, EM and vCenter mocks
-EM_REST_PORT=19398 VBR_PASSWORD=x VCENTER_PASSWORD=x python3 vbr_topology.py --host localhost --port 19419 \
-  --user admin --insecure --em localhost --vcenter-user ro@vsphere.local --vcenter localhost:19443
+python3 test/mock_vbr_rest.py cert.pem key.pem 19419 19398 19443 19406 &   # VBR, EM, vCenter and Proxmox VE mocks
+EM_REST_PORT=19398 VBR_PASSWORD=x VCENTER_PASSWORD=x PVE_PASSWORD=x python3 vbr_topology.py --host localhost --port 19419 \
+  --user admin --insecure --em localhost --vcenter-user ro@vsphere.local --vcenter localhost:19443 \
+  --pve-user auditor@pve --pve localhost:19406
 ```
 
 ## Known limitations

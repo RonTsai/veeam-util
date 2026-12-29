@@ -84,6 +84,12 @@
       "status": "Available"
     },
     {
+      "id": "ms-pve2",
+      "name": "pve02.corp.local",
+      "type": "ProxmoxNode",
+      "status": "Available"
+    },
+    {
       "id": "ms-ahv1",
       "name": "ahv01.corp.local",
       "type": "NutanixCluster",
@@ -1234,6 +1240,18 @@
         "backupSize": 2147483648,
         "creationTime": "2026-09-14T22:00:00-07:00"
       }
+    ],
+    "b-pve": [
+      {
+        "objectIds": [
+          "b-pve-o0"
+        ],
+        "restorePointIds": [
+          "b-pve-p0"
+        ],
+        "backupSize": 12884901888,
+        "creationTime": "2026-10-27T23:00:00-07:00"
+      }
     ]
   },
   "backupObjects": [
@@ -1286,6 +1304,15 @@
       "platformName": "VMware",
       "backupId": "b-j1-old",
       "restorePointsCount": 1
+    },
+    {
+      "id": "b-pve-o0",
+      "name": "pve-vm01",
+      "type": "VM",
+      "platformName": "Proxmox",
+      "backupId": "b-pve",
+      "platformId": "01208ee8-47fe-4ea8-8727-5115874da1ad",
+      "restorePointsCount": 1
     }
   ],
   "restorePoints": [
@@ -1335,7 +1362,8 @@
     "b-j1-o1-p1": "2026-10-26T22:02:00-07:00",
     "b-j1-o1-p2": "2026-10-27T22:02:00-07:00",
     "b-j2-o0-p0": "2026-10-26T23:02:00-07:00",
-    "b-j2-o0-p1": "2026-10-27T23:02:00-07:00"
+    "b-j2-o0-p1": "2026-10-27T23:02:00-07:00",
+    "b-pve-p0": "2026-10-27T23:02:00-07:00"
   },
   "jobStates": [
     {
@@ -1410,6 +1438,65 @@
     "configBackup": {
       "lastRun": "2026-10-27 10:00",
       "lastResult": "Success"
+    }
+  },
+  "pve": {
+    "pve01.corp.local": {
+      "version": {
+        "version": "8.4.1",
+        "release": "8.4",
+        "repoid": "2a5fa54a8503f96d"
+      },
+      "clusterStatus": [
+        {
+          "type": "cluster",
+          "id": "cluster",
+          "name": "pveclu01",
+          "nodes": 2,
+          "quorate": 1,
+          "version": 2
+        },
+        {
+          "type": "node",
+          "id": "node/pve01",
+          "name": "pve01",
+          "ip": "10.0.0.31",
+          "nodeid": 1,
+          "online": 1,
+          "local": 1
+        },
+        {
+          "type": "node",
+          "id": "node/pve02",
+          "name": "pve02",
+          "ip": "10.0.0.32",
+          "nodeid": 2,
+          "online": 1,
+          "local": 0
+        }
+      ],
+      "vms": [
+        {
+          "id": "qemu/101",
+          "vmid": 101,
+          "name": "pve-vm01",
+          "node": "pve01",
+          "type": "qemu",
+          "status": "running",
+          "maxdisk": 34359738368,
+          "template": 0
+        },
+        {
+          "id": "qemu/102",
+          "vmid": 102,
+          "name": "pve-worker01",
+          "node": "pve02",
+          "type": "qemu",
+          "status": "stopped",
+          "maxdisk": 107374182400,
+          "template": 0
+        }
+      ]
     }
   }
 }

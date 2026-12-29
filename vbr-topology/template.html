@@ -151,7 +151,7 @@ const I18N = {
     kind_backup: "Backup server", kind_em: "Enterprise Manager", kind_vone: "Veeam ONE", kind_agent: "Veeam Agent",
     kind_hv_host: "Hyper-V", kind_vi_host: "VMware vSphere", kind_ext_host: "Plug-in platform", kind_proxy: "Proxy / WAN", kind_repo: "Repository",
     kind_sobr: "Scale-out repository", kind_object: "Object storage", kind_server: "Other managed server",
-    nHosts: "{n} hosts", nHost: "1 host", directMode: "Direct connection", clusterExpand: "▸ Click to expand", showTiers: "▸ Show tiers", hideTiers: "▾ Hide tiers",
+    nHosts: "{n} hosts", nHost: "1 host", nNodes: "{n} nodes", nNode: "1 node", directMode: "Direct connection", clusterExpand: "▸ Click to expand", showTiers: "▸ Show tiers", hideTiers: "▾ Hide tiers",
   },
   zh: {
     pageTitle: "備份基礎架構拓撲",
@@ -198,7 +198,7 @@ const I18N = {
     thBackup: "備份", thPlatform: "平台", thCreated: "建立時間",
     enabled: "Enabled", disabled: "Disabled",
     kind_server: "其他受管伺服器", kind_ext_host: "Plug-in 平台",
-    nHosts: "{n} 台主機", nHost: "1 台主機", directMode: "直接連線 (Direct)", clusterExpand: "▸ 點一下展開", showTiers: "▸ 展開各層", hideTiers: "▾ 收合",
+    nHosts: "{n} 台主機", nHost: "1 台主機", nNodes: "{n} 個 node", nNode: "1 個 node", directMode: "直接連線 (Direct)", clusterExpand: "▸ 點一下展開", showTiers: "▸ 展開各層", hideTiers: "▾ 收合",
   },
 };
 // Collector text -> Traditional Chinese (exact match, also applied per " · " segment)
@@ -228,6 +228,7 @@ const DATA_ZH = {
   "Object storage": "物件儲存",
   "Hosts": "主機",
   "Connection mode": "連線模式",
+  "PVE node": "PVE node", "PVE status": "PVE 狀態", "Online": "線上", "Nodes": "Node", "Cluster": "Cluster",
   "Status": "狀態", "Available": "可用", "Unavailable": "無法連線", "Disabled": "已停用", "Offline": "離線",
   "Components": "Veeam 元件", "Up to date": "已是最新", "Out of date": "已過期", "Not readable with PowerShell": "PowerShell 讀不到",
   "Retention (days)": "保留天數",
@@ -259,6 +260,7 @@ const DATA_ZH_RULES = [
   [/^Repository (.+) is (\d+)% full \((.+) free of (.+)\)$/, "Repository $1 已使用 $2%（剩餘 $3，總容量 $4）"],
   [/^Restore points of (\d+) backups could not be read: (.*)\. Error: (.*)$/s, "無法讀取 $1 個備份的還原點: $2。錯誤: $3"],
   [/^(\d+) hosts?$/, "$1 台主機"],
+  [/^(\d+) nodes?$/, "$1 個 node"],
   [/^Proxy (.+) is offline$/, "Proxy $1 離線"],
   [/^Proxy (.+): Veeam components are out of date; it takes no tasks until they are updated$/,
     "Proxy $1 的 Veeam 元件已過期，更新前不會接任何 task"],
@@ -401,7 +403,8 @@ function icon(kind, sub) {
 
 // vSphere clusters: ESXi hosts are grouped by cluster; a collapsed cluster is drawn as one card.
 // Many hosts (over 12): all clusters start collapsed. Clicking a cluster title toggles it.
-const clusterKey = n => n.cluster ? n.cluster.vcenter + "|" + n.cluster.name : null;
+// Proxmox VE clusters (cluster.platform, no vCenter) are grouped the same way
+const clusterKey = n => n.cluster ? (n.cluster.vcenter || n.cluster.platform) + "|" + n.cluster.name : null;
 let collapsed = null;
 // SOBRs opened to show their tiers: performance extents, capacity tier, archive tier
 const openSobr = new Set();
@@ -439,15 +442,17 @@ function render() {
   if (collapsed == null) collapsed = new Set(MODEL.nodes.filter(n => n.cluster).length > 12 ? MODEL.nodes.map(clusterKey).filter(Boolean) : []);
   const clusters = {};
   nodes.forEach(n => { const k = clusterKey(n); if (k) (clusters[k] ??= []).push(n); });
-  const vcCount = new Set(Object.values(clusters).map(hs => hs[0].cluster.vcenter)).size;
+  const vcCount = new Set(Object.values(clusters).map(hs => hs[0].cluster.vcenter).filter(Boolean)).size;
   alias = {}; EXTRA = [];
   Object.entries(clusters).forEach(([k, hs]) => {
     if (!collapsed.has(k)) return;
     const id = "cluster:" + k;
     hs.forEach(h => alias[h.id] = id);
-    EXTRA.push({ id, kind: "vi_host", name: hs[0].cluster.name, sub: `vSphere cluster · ${hs.length} host${hs.length > 1 ? "s" : ""}`, cluster: hs[0].cluster,
+    const pf = hs[0].cluster.platform;
+    EXTRA.push({ id, kind: hs[0].kind, name: hs[0].cluster.name, cluster: hs[0].cluster,
+      sub: `${pf || "vSphere"} cluster · ${hs.length} ${pf ? "node" : "host"}${hs.length > 1 ? "s" : ""}`,
       isCluster: true, badges: [], w: W, placeLabel: t("clusterExpand"),
-      details: { vCenter: hs[0].cluster.vcenter, Hosts: hs.map(h => h.name).join(", ") } });
+      details: pf ? { Platform: pf, Nodes: hs.map(h => h.name).join(", ") } : { vCenter: hs[0].cluster.vcenter, Hosts: hs.map(h => h.name).join(", ") } });
   });
   nodes = nodes.filter(n => !alias[n.id]).concat(EXTRA);
   const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
@@ -469,6 +474,7 @@ function render() {
   // Column order: each vCenter followed by its clusters, then clusters of a vCenter not in the column, then
   // standalone hosts (other vSphere cards, such as Cloud Director, first); an open SOBR keeps its tiers under it
   const groupKey = n => {
+    if (n.kind === "ext_host") return n.cluster ? "1" + n.cluster.name.toLowerCase() : "2";   // Proxmox VE clusters first
     if (n.kind !== "vi_host" || !Object.keys(clusters).length) return "";
     if (/^vCenter/.test(n.sub || "")) return "1" + n.name.toLowerCase() + "|0";
     const vc = vcOf(n);
@@ -606,7 +612,7 @@ function render() {
     s += `<rect class="frame${f.key.startsWith("sb:") ? " sobr" : ""}" x="${f.x}" y="${f.y1}" width="${f.w}" height="${f.y2 - f.y1}" rx="10"/>`;
     if (!f.key.startsWith("cl:")) return;
     const k = clusterKey(f.node), c = f.node.cluster, open = !collapsed.has(k);
-    const label = c.name + (vcCount > 1 && !f.vc ? ` (${c.vcenter.split(".")[0]})` : "") + (open ? " · " + (clusters[k].length > 1 ? t("nHosts", { n: clusters[k].length }) : t("nHost")) : "");
+    const label = c.name + (vcCount > 1 && !f.vc && c.vcenter ? ` (${c.vcenter.split(".")[0]})` : "") + (open ? " · " + (c.platform ? (clusters[k].length > 1 ? t("nNodes", { n: clusters[k].length }) : t("nNode")) : (clusters[k].length > 1 ? t("nHosts", { n: clusters[k].length }) : t("nHost"))) : "");
     s += `<text class="ftitle" data-cl="${esc(k)}" x="${f.x + 12}" y="${f.y1 + 19}">${open ? "▾" : "▸"} ${esc(trunc(label, Math.round(30 * f.w / (W + 16))))}</text>`;
   });
   tierLabels.forEach(l => s += `<text class="tierLbl" x="${l.x}" y="${l.y}">${esc(l.text.toUpperCase())}</text>`);

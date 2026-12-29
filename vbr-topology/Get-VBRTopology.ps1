@@ -28,6 +28,10 @@
   .\Get-VBRTopology.ps1 -UsePowerCLI -VCenterCredentialMap @{ "vc01.corp.local" = $cred1; "vc02.corp.local" = $cred2 }
 
 .EXAMPLE
+  # Read Proxmox VE too (clusters, versions, the node and disk size of each VM)
+  .\Get-VBRTopology.ps1 -PveCredential (Get-Credential auditor@pve)
+
+.EXAMPLE
   # Choose the output folder, or connect to another VBR (requires the VBR Console)
   .\Get-VBRTopology.ps1 -Server vbr02.corp.local -Credential (Get-Credential) -OutDir C:\Temp\vbr
 #>
@@ -50,6 +54,12 @@ param(
     # Per-vCenter logins, e.g. @{ "vc01.corp.local" = $cred1; "vc02.corp.local" = $cred2 }.
     # vCenters not in the map use -VCenterCredential (or the prompt).
     [hashtable]$VCenterCredentialMap = @{},
+    # Proxmox VE login (read-only; a PVEAuditor role is enough) to read clusters, versions and each VM's node and
+    # disk size. Without it (or -PveCredentialMap) Proxmox VE is not read and nothing is asked. A user name with "!"
+    # (auditor@pve!topology) is an API token: its secret goes in the password.
+    [pscredential]$PveCredential,
+    # Per-host Proxmox VE logins, e.g. @{ "pve01.corp.local" = $cred1 }; hosts not in the map use -PveCredential
+    [hashtable]$PveCredentialMap = @{},
     # By default each run writes to <OutDir>\<VBR name>_<time>; with this switch, <OutDir> is overwritten
     [switch]$NoTimestamp,
     # Default report language; viewers can switch it in the report
@@ -402,6 +412,88 @@ if ($esxiVersions.Count -gt 1) {
     $vlist = ($esxiVersions.Keys | Sort-Object { [version]$_ } -Descending | ForEach-Object { "$_ × $($esxiVersions[$_])" }) -join ", "
     $script:Warnings.Add("ESXi hosts run different versions: $vlist")
 }
+# ---- Proxmox VE (only with -PveCredential / -PveCredentialMap; read-only: the login ticket, then GETs).
+# For each Proxmox VE host VBR has (one node per cluster): version, cluster members, VMs. Nodes VBR does not have get
+# a card of their own. $PveVm: lowercase VM name -> its node's card and disk bytes ($null when two VMs share a name);
+# $PveVmId: VM ID -> name ($null when two clusters use the ID)
+$PveVm = @{}; $PveVmId = @{}
+function Invoke-Pve([string]$Base, [string]$Path, $Auth, $Body) {
+    $p = @{ Uri = "$Base/api2/json$Path"; TimeoutSec = 20; ErrorAction = "Stop" }
+    if ($Body) { $p["Method"] = "Post"; $p["Body"] = $Body } else { $p["Method"] = "Get" }
+    if ($Auth -is [hashtable]) { $p["Headers"] = $Auth } elseif ($Auth) { $p["WebSession"] = $Auth }
+    if ($PSVersionTable.PSVersion.Major -ge 6) { $p["SkipCertificateCheck"] = $true }
+    return (Invoke-RestMethod @p).data
+}
+function Connect-Pve([string]$HostName, [string]$Base, [pscredential]$Cred) {
+    $u = $Cred.UserName; $pw = $Cred.GetNetworkCredential().Password
+    if ($u -match '!') { return @{ Authorization = "PVEAPIToken=$u=$pw" } }
+    $t = (Invoke-Pve $Base "/access/ticket" $null @{ username = $u; password = $pw }).ticket
+    $ws = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $ws.Cookies.Add((New-Object System.Net.Cookie("PVEAuthCookie", "$t", "/", ($HostName -replace ':\d+$', ''))))
+    return $ws
+}
+$pveHosts = @($Nodes.Values | Where-Object { $_.kind -eq "ext_host" -and $_.details["Platform"] -eq "Proxmox VE" })
+if (($PveCredential -or $PveCredentialMap.Count) -and $pveHosts.Count) {
+    $oldCb = [Net.ServicePointManager]::ServerCertificateValidationCallback
+    if ($PSVersionTable.PSVersion.Major -lt 6) {   # Windows PowerShell 5.1 has no -SkipCertificateCheck
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+    }
+    $pveSeen = @{}; $pveClusters = @{}
+    foreach ($ph in $pveHosts) {
+        $hn = $ph.name
+        if ($pveSeen.ContainsKey($hn.ToLower())) { continue }   # a node of a cluster already read
+        $cred = $(if ($PveCredentialMap.ContainsKey($hn)) { $PveCredentialMap[$hn] } else { $PveCredential })
+        if (-not $cred) { continue }
+        $base = "https://$(if ($hn -match ':\d+$') { $hn } else { "${hn}:8006" })"
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            $auth = Connect-Pve $hn $base $cred
+            $ver = "$((Invoke-Pve $base "/version" $auth).version)"
+            $st = @(Invoke-Pve $base "/cluster/status" $auth)
+            $vms = @(Invoke-Pve $base "/cluster/resources?type=vm" $auth | Where-Object { -not $_.template })
+        } catch {
+            $script:Warnings.Add("Proxmox VE ${hn}: $($_.Exception.Message)")
+            Write-Host ("  [skip] {0,5:N1}s Proxmox VE {1,-15} {2}" -f $sw.Elapsed.TotalSeconds, $hn, $_.Exception.Message) -ForegroundColor Yellow
+            continue
+        }
+        $cl = "$(@($st | Where-Object { $_.type -eq 'cluster' })[0].name)"
+        $pnodes = @($st | Where-Object { $_.type -eq "node" })
+        if (-not $pnodes.Count) { $pnodes = @($vms | ForEach-Object { $_.node } | Sort-Object -Unique | ForEach-Object { [pscustomobject]@{ name = $_; ip = $null; online = $null } }) }
+        Write-Host ("  [OK]   {0,5:N1}s Proxmox VE {1,-15} {2}, {3}, {4} VMs" -f $sw.Elapsed.TotalSeconds, $hn, $ver, $(if ($cl) { "cluster $cl" } else { "standalone" }), $vms.Count)
+        if ($cl -and $pveClusters.ContainsKey($cl)) { continue }
+        if ($cl) { $pveClusters[$cl] = $true }
+        $cardOf = @{}
+        foreach ($pn in $pnodes) {
+            $keys = @("$($pn.name)", "$($pn.ip)" | Where-Object { $_ } | ForEach-Object { $_.ToLower() })
+            foreach ($k in $keys) { $pveSeen[$k] = $true }
+            $card = @($Nodes.Values | Where-Object { $_.kind -eq "ext_host" -and $_.details["Platform"] -eq "Proxmox VE" -and
+                ($keys -contains $_.name.ToLower() -or $keys -contains $_.name.ToLower().Split(".")[0]) })[0]
+            if ($card) { $pveSeen[$card.name.ToLower()] = $true }
+            else {
+                $cid = "pve:$(if ($cl) { $cl } else { $hn }):$($pn.name)".ToLower()
+                $card = Add-Node $cid "ext_host" "$($pn.name)" "Proxmox VE · Source host" @() @{ Type = "ProxmoxNode"; Platform = "Proxmox VE" }
+                [void]$UsedHosts.Add($cid)
+            }
+            if ($ver) { $card.sub = "Proxmox VE $ver · Source host"; $card.details["Version"] = $ver }
+            $card.details["PVE node"] = "$($pn.name)"
+            if ($pn.ip -and -not $card.details["IP"]) { $card.details["IP"] = "$($pn.ip)" }
+            if ($null -ne $pn.online) { $card.details["PVE status"] = $(if ("$($pn.online)" -eq "1") { "Online" } else { "Offline" }) }
+            if ($cl) { $card["cluster"] = [ordered]@{ name = $cl; platform = "Proxmox VE" }; $card.details["Cluster"] = $cl }
+            $cardOf["$($pn.name)"] = $card.id
+        }
+        foreach ($v in $vms) {
+            $k = "$($v.name)".ToLower()
+            if ($k -and $cardOf.ContainsKey("$($v.node)")) {
+                $PveVm[$k] = $(if ($PveVm.ContainsKey($k)) { $null } else { @{ card = $cardOf["$($v.node)"]; size = $v.maxdisk } })
+            }
+            $vid = "$($v.vmid)"
+            if ($vid) { $PveVmId[$vid] = $(if ($PveVmId.ContainsKey($vid)) { $null } else { "$($v.name)" }) }
+        }
+    }
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = $oldCb
+}
+
 if (@($Nodes.Values | Where-Object { $_.kind -eq "ext_host" }).Count) {
     $script:Warnings.Add("Proxies of plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) cannot be read through PowerShell or the REST API and are not shown.")
 }
@@ -721,12 +813,21 @@ foreach ($j in $jobs) {
     $sel = @(); try { $sel = @($j.GetProxy() | ForEach-Object { Get-IdStr $_ } | Where-Object { (Test-Node $_) }) } catch { }
     $auto = Get-Prop $j @("Options.JobOptions.SourceProxyAutoDetect")
     if ($auto -eq $true) { $sel = @() }
+    # Proxmox VE VMs (with -PveCredential): node, disk size, and the name of a replica's "<id>:<VM ID>"
+    $isPve = $typeStr -match "Proxmox"; $pveSrc = New-Object System.Collections.Generic.List[string]
     $jobObjs = @($objs | ForEach-Object {
         # "0 B" means no estimate (plug-in platform VMs report no size): leave it empty
         $size = "$(Get-Prop $_ @('ApproxSizeString'))"; if ($size -match '^0(\.0+)?\s*[KMGTP]?B$') { $size = "" }
         # Plug-in platform objects (Nutanix AHV, Proxmox VE, HPE Morpheus VME) have no Location: use their host
         $loc = "$($_.Location)"; if (-not $loc) { $loc = "$(Get-Prop $_ @('Object.Host.Name'))" }
-        $jo = New-JobObject "$($_.Name)" "$(Get-Prop $_ @('TypeDisplayName', 'Object.ViType', 'Object.Type'))" $loc `
+        $oname = "$($_.Name)"
+        if ($isPve -and $oname -match '^[0-9a-fA-F-]{36}:(\d+)$' -and $PveVmId[$Matches[1]]) { $oname = $PveVmId[$Matches[1]] }
+        $pv = $(if ($isPve) { $PveVm[$oname.ToLower()] } else { $null })
+        if ($pv) {
+            $loc = $Nodes[$pv.card].name; $pveSrc.Add($pv.card)
+            if (-not $size) { $size = Format-Size $pv.size }
+        }
+        $jo = New-JobObject $oname "$(Get-Prop $_ @('TypeDisplayName', 'Object.ViType', 'Object.Type'))" $loc `
             $size ("$($_.Type)" -eq "Exclude")
         if (-not $size) { $jo["unavailable"] = [ordered]@{ size = "psObjectSize" } }
         $vt = "$(Get-Prop $_ @('Object.ViType'))"; $hid = "$(Get-Prop $_ @('Object.HostId'))"; $ref = "$(Get-Prop $_ @('Object.ObjectId'))"
@@ -760,7 +861,9 @@ foreach ($j in $jobs) {
         if ($jobPlat) {
             # Plug-in platform replica (Proxmox VE): proxies are not readable, so the source host links to
             # the target host. A source that is not a registered host (Proxmox names its cluster or "proxmox")
-            # gets inferred links from the platform's other hosts, not a VMware placeholder host.
+            # gets inferred links from the platform's other hosts, not a VMware placeholder host. With
+            # -PveCredential, the nodes its VMs run on link instead.
+            if ($pveSrc.Count) { foreach ($c in @($pveSrc | Sort-Object -Unique)) { Add-Link $c $tgt $label "copy" }; continue }
             foreach ($h in $hosts) {
                 $hit = @($platHosts | Where-Object { $_.name -ieq $h })
                 if ($hit.Count) { foreach ($x in $hit) { Add-Link $x.id $tgt $label "copy" } }
@@ -787,6 +890,8 @@ foreach ($j in $jobs) {
     # readable, so the source links straight to the repository. A source that is not a registered
     # plug-in host (e.g. a cluster name) gets inferred links from every host of that platform.
     if ($jobPlat) {
+        # With -PveCredential: the nodes its Proxmox VE VMs run on
+        if ($pveSrc.Count) { foreach ($c in @($pveSrc | Sort-Object -Unique)) { Add-Link $c $repo $label "auto" }; continue }
         foreach ($h in $hosts) {
             $hit = @($platHosts | Where-Object { $_.name -ieq $h })
             if ($hit.Count) { foreach ($x in $hit) { Add-Link $x.id $repo $label "auto" } }

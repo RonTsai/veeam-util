@@ -995,6 +995,93 @@ def collect_vcenter(args, raw, password):
             vc.logout()
 
 
+class PveClient:
+    """Proxmox VE REST API (read-only: the login ticket, then GETs). Port 8006 unless the host names one."""
+
+    def __init__(self, host, ctx, timeout=20):
+        hp = host if re.search(r":\d+$", host) else f"{host}:8006"
+        self.base = f"https://{hp}/api2/json"
+        self.ctx, self.timeout, self.headers = ctx, timeout, {"Accept": "application/json"}
+
+    def _request(self, method, path, form=None):
+        body = urllib.parse.urlencode(form).encode() if form else None
+        req = urllib.request.Request(self.base + path, data=body, method=method, headers=self.headers)
+        with urllib.request.urlopen(req, context=self.ctx, timeout=self.timeout) as r:
+            return (json.loads(r.read().decode("utf-8") or "{}") or {}).get("data")
+
+    def login(self, user, secret):
+        # An API token is named user@realm!tokenid; a password gets a ticket (sent as a cookie)
+        if "!" in user:
+            self.headers["Authorization"] = f"PVEAPIToken={user}={secret}"
+            return
+        d = self._request("POST", "/access/ticket", {"username": user, "password": secret}) or {}
+        self.headers["Cookie"] = "PVEAuthCookie=" + (d.get("ticket") or "")
+
+    def get(self, path):
+        return self._request("GET", path)
+
+
+PVE_HOST_TYPES = ("ProxmoxNode", "ProxmoxCluster")
+
+
+def collect_pve(args, raw, password):
+    """
+    Read version, cluster members and VMs from Proxmox VE (--pve hosts, else the Proxmox VE hosts VBR names:
+    plug-in workers' hosts and managed servers). One node per cluster is enough. Stored in raw["pve"].
+    """
+    targets = list(args.pve or [])
+    if not targets:
+        targets = [st.get("hostName") for st in raw.get("proxyStates") or [] if st.get("type") == "PVE"]
+        targets += [m.get("name") for m in raw.get("managedServers") or [] if m.get("type") in PVE_HOST_TYPES]
+    targets = list(dict.fromkeys(t for t in targets if t))
+    if not targets:
+        print(f"  [skip] {lap()} Proxmox VE             no Proxmox VE host known (use --pve)")
+        return
+    ctx = make_ssl_context(args.insecure, args.ca_bundle)
+    raw["pve"], seen = {}, set()
+    for t in targets:
+        if _lc(t) in seen:
+            continue   # a node of a cluster already read
+        pc = PveClient(t, ctx)
+        try:
+            pc.login(args.pve_user, password)
+            data = {"version": pc.get("/version") or {}, "clusterStatus": pc.get("/cluster/status") or [],
+                    "vms": pc.get("/cluster/resources?type=vm") or []}
+        except Exception as e:  # noqa: BLE001
+            raw["_errors"][f"Proxmox VE {t}"] = str(e)
+            print(f"  [skip] {lap()} Proxmox VE {t:<15} {e}")
+            continue
+        raw["pve"][t] = data
+        for n in data["clusterStatus"]:
+            if n.get("type") == "node":
+                seen.update(_lc(x) for x in (n.get("name"), n.get("ip")) if x)
+        cl = next((n.get("name") for n in data["clusterStatus"] if n.get("type") == "cluster"), None)
+        print(f"  [OK]   {lap()} Proxmox VE {t:<15} {data['version'].get('version')}, "
+              f"{'cluster ' + cl if cl else 'standalone'}, {len(data['vms'])} VMs")
+
+
+def pve_inventory(raw):
+    """
+    The Proxmox VE data read with --pve-user, per cluster (or standalone node): its nodes and VMs. A cluster read
+    through two of its nodes is kept once.
+    """
+    out, seen = [], set()
+    for addr, d in (raw.get("pve") or {}).items():
+        st = d.get("clusterStatus") or []
+        cl = next((n.get("name") for n in st if n.get("type") == "cluster"), None)
+        nodes = [{"name": n.get("name"), "ip": n.get("ip"), "online": n.get("online")} for n in st if n.get("type") == "node"]
+        if not nodes:
+            nodes = sorted({v.get("node") for v in d.get("vms") or [] if v.get("node")}) or [addr]
+            nodes = [{"name": n, "ip": None, "online": None} for n in nodes]
+        key = cl or addr
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"address": addr, "cluster": cl, "version": (d.get("version") or {}).get("version"),
+                    "nodes": nodes, "vms": [v for v in d.get("vms") or [] if not v.get("template")]})
+    return out
+
+
 # --------------------------------------------------------------------------
 # Normalization: raw API data -> node / link model
 # --------------------------------------------------------------------------
@@ -1506,6 +1593,32 @@ def build_model(raw, csv_rows=()):
                      details={"Type": t, "Description": s.get("description")})
             used_hosts.add(s["id"])
 
+    # ---- Proxmox VE (read with --pve-user): each node's card (the REST API lists no plug-in hosts, so the card
+    # is added when VBR has none of that name or IP), its cluster, version, and the node and disk size of each VM
+    pve_vm = {}   # lowercase VM name -> (card id of its node, disk bytes); None when two VMs share the name
+    for pc in pve_inventory(raw):
+        card_of = {}
+        for pn in pc["nodes"]:
+            keys = {_lc(x) for x in (pn["name"], pn["ip"]) if x}
+            card = next((n for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == "Proxmox VE"
+                         and (_lc(n["name"]) in keys or _lc(n["name"]).split(".")[0] in keys)), None)
+            if not card:
+                card = add_node(f"pve:{_lc(pc['cluster'] or pc['address'])}:{_lc(pn['name'])}", "ext_host", pn["name"],
+                                "Proxmox VE · Source host", details={"Type": "ProxmoxNode", "Platform": "Proxmox VE"})
+            if pc["version"]:
+                card["sub"] = f"Proxmox VE {pc['version']} · Source host"
+                card["details"]["Version"] = pc["version"]
+            card["details"].update({"PVE node": pn["name"], "IP": card["details"].get("IP") or pn["ip"],
+                                    "PVE status": {1: "Online", 0: "Offline"}.get(pn["online"])})
+            if pc["cluster"]:
+                card["cluster"] = {"name": pc["cluster"], "platform": "Proxmox VE"}
+                card["details"]["Cluster"] = pc["cluster"]
+            card_of[pn["name"]] = card["id"]
+        for v in pc["vms"]:
+            k = _lc(v.get("name"))
+            if k and v.get("node") in card_of:
+                pve_vm[k] = None if k in pve_vm else (card_of[v["node"]], v.get("maxdisk"))
+
     def host_name(hid):
         return (servers.get(hid) or {}).get("name") if hid else None
 
@@ -1928,11 +2041,21 @@ def build_model(raw, csv_rows=()):
                         elif t and (newest[o["name"]] is None or t > newest[o["name"]]):
                             newest[o["name"]] = t
         last = max([t for t in newest.values() if t], default=None)
-        objs = [{"name": n, "type": "Virtual Machine" if pj["types"][n] == "VM" else pj["types"][n] or "",
-                 "location": "", "size": size_str(sizes.get(n)) or "", "excluded": False,
-                 "unavailable": dict({"location": "pluginObjectLocation"},
-                                     **({} if size_str(sizes.get(n)) else {"size": "restObjectSize"}))}
-                for n, t in newest.items() if not last or not t or last - t <= dt.timedelta(days=1)]
+        objs = []
+        for n, t in newest.items():
+            if last and t and last - t > dt.timedelta(days=1):
+                continue
+            # Proxmox VE VMs: node and disk size from Proxmox VE (--pve-user)
+            pv = pve_vm.get(_lc(n)) if pj["platform"] == "Proxmox VE" else None
+            size = size_str(sizes.get(n)) or (size_str(pv[1]) if pv else None)
+            o = {"name": n, "type": "Virtual Machine" if pj["types"][n] == "VM" else pj["types"][n] or "",
+                 "location": nodes[pv[0]]["name"] if pv else "", "size": size or "", "excluded": False}
+            una = dict({} if pv else {"location": "pluginObjectLocation"}, **({} if size else {"size": "restObjectSize"}))
+            if una:
+                o["unavailable"] = una
+            if pv:
+                pj.setdefault("pveNodes", set()).add(pv[0])
+            objs.append(o)
         # REST 1.3-rev3 lists them in /jobs/states, which gives their state
         disabled = state_disabled(jid)
         job_rows.append({"name": pj["name"], "type": pj["type"], "disabled": disabled,
@@ -1943,9 +2066,14 @@ def build_model(raw, csv_rows=()):
                                               "encrypted": "pluginSettings"},
                                              **({} if disabled is not None else {"disabled": "pluginSettings"})),
                          **last_run(jid)})
-        for h in [n["id"] for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == pj["platform"]]:
-            if pj["repo"] in nodes:
-                add_link(h, pj["repo"], pj["name"], "inferred")
+        # The nodes its VMs run on (Proxmox VE, --pve-user) link to the repository; without them every host of the
+        # platform gets an inferred link
+        for h in sorted(pj.get("pveNodes") or []):
+            add_link(h, pj["repo"], pj["name"], "auto")
+        if not pj.get("pveNodes"):
+            for h in [n["id"] for n in nodes.values() if n["kind"] == "ext_host" and n["details"].get("Platform") == pj["platform"]]:
+                if pj["repo"] in nodes:
+                    add_link(h, pj["repo"], pj["name"], "inferred")
 
     # Jobs that /jobs/states lists but /jobs does not describe (REST 1.3-rev3): application plug-in jobs (the
     # policies VBR manages and the jobs the plug-in manages), plug-in platform jobs without backups, Hyper-V
@@ -2286,6 +2414,11 @@ def main():
     ap.add_argument("--vcenter-password", help="vCenter password (or VCENTER_PASSWORD, or the prompt)")
     ap.add_argument("--vcenter", action="append", metavar="HOST",
                     help="vCenter address(es) to query; default: the vCenters registered in VBR")
+    ap.add_argument("--pve-user", help="read Proxmox VE (clusters, VMs' nodes and disks), e.g. auditor@pve or "
+                                       "auditor@pve!topology for an API token (a PVEAuditor role is enough)")
+    ap.add_argument("--pve-password", help="Proxmox VE password or token secret (or PVE_PASSWORD, or the prompt)")
+    ap.add_argument("--pve", action="append", metavar="HOST",
+                    help="Proxmox VE node to read (repeatable; default: the Proxmox VE hosts VBR names)")
     ap.add_argument("--placement-csv", help="manual component -> host map (columns Component,Host[,VM])")
     ap.add_argument("--from-raw", help="render from a previous vbr_raw.json instead of connecting")
     ap.add_argument("--lang", choices=["zh-TW", "en"], default="zh-TW",
@@ -2327,6 +2460,12 @@ def main():
                      or getpass.getpass(f"Password for vCenter user {args.vcenter_user}: "))
             print("Querying vCenter (component hosts):")
             collect_vcenter(args, raw, vc_pw)
+        # Proxmox VE only with --pve-user: without it nothing is asked and nothing is read
+        if args.pve_user:
+            pve_pw = (args.pve_password or os.environ.get("PVE_PASSWORD")
+                      or getpass.getpass(f"Password for Proxmox VE user {args.pve_user}: "))
+            print("Querying Proxmox VE:")
+            collect_pve(args, raw, pve_pw)
 
     csv_rows = []
     if args.placement_csv:

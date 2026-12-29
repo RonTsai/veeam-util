@@ -444,3 +444,29 @@ function Find-VBRViEntity($Server, [switch]$HostsAndClusters) {
     [pscustomobject]@{ Name = "app-sql01";        Type = "Vm";   Path = "$q\esx02.corp.local\app-sql01" }
 }
 function Find-VBRHvEntity($Server) { }
+
+# Proxmox VE REST API (Get-VBRTopology.ps1 -PveCredential): the same cluster as sample_raw.json "pve". The password
+# "bad" is rejected; an API token (user name with "!") is sent as an Authorization header
+function Invoke-RestMethod {
+    param([string]$Uri, [string]$Method = "Get", $Body, $Headers, $WebSession, [int]$TimeoutSec, [switch]$SkipCertificateCheck)
+    if ($Uri -notmatch '^https://[^/]+:8006/api2/json(/[^?]*)(\?.*)?$') { throw "Mock Invoke-RestMethod: unexpected URI $Uri" }
+    $path = $Matches[1]; $query = "$($Matches[2])"
+    if ($path -eq "/access/ticket") {
+        if ($Body.password -eq "bad") { throw "The remote server returned an error: (401) authentication failure." }
+        return [pscustomobject]@{ data = [pscustomobject]@{ ticket = "PVE:mock@pve:0000::ticket"; username = $Body.username } }
+    }
+    $ok = ($Headers -and "$($Headers.Authorization)" -match '^PVEAPIToken=' -and "$($Headers.Authorization)" -notmatch '=bad$') -or
+          ($WebSession -and "$($WebSession.Cookies.GetCookieHeader([uri]$Uri))" -match 'PVEAuthCookie=PVE:mock@pve')
+    if (-not $ok) { throw "The remote server returned an error: (401) No ticket." }
+    $data = switch ($path) {
+        "/version" { [pscustomobject]@{ version = "8.4.1"; release = "8.4" } }
+        "/cluster/status" { @([pscustomobject]@{ type = "cluster"; name = "pveclu01"; nodes = 2; quorate = 1 },
+                              [pscustomobject]@{ type = "node"; name = "pve01"; ip = "10.0.0.31"; nodeid = 1; online = 1 },
+                              [pscustomobject]@{ type = "node"; name = "pve02"; ip = "10.0.0.32"; nodeid = 2; online = 1 }) }
+        "/cluster/resources" { if ($query -match 'type=vm') {
+            @([pscustomobject]@{ vmid = 101; name = "pve-vm01"; node = "pve01"; type = "qemu"; status = "running"; maxdisk = 34359738368; template = 0 },
+              [pscustomobject]@{ vmid = 102; name = "pve-worker01"; node = "pve02"; type = "qemu"; status = "stopped"; maxdisk = 107374182400; template = 0 }) } }
+        default { throw "The remote server returned an error: (501) Not Implemented." }
+    }
+    return [pscustomobject]@{ data = $data }
+}
