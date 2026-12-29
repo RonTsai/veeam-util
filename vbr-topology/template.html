@@ -233,6 +233,8 @@ const DATA_ZH = {
   "Retention (days)": "保留天數",
   "Config backup target": "組態備份目標", "Config backup encrypted": "組態備份加密",
   "Cache path": "快取路徑", "Cache size": "快取大小",
+  "Plug-in platform workers (Proxmox VE, Nutanix AHV, HPE Morpheus VME) are shown from /proxies/states without data-flow links: the REST API does not say which jobs use them.":
+    "Plug-in 平台 (Proxmox VE、Nutanix AHV、HPE Morpheus VME) 的 worker 取自 /proxies/states，沒有資料流連線：REST API 沒有提供哪些 job 使用它們。",
   "Proxies of plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) cannot be read through PowerShell or the REST API and are not shown.":
     "Plug-in 平台 (Proxmox VE、Nutanix AHV、HPE Morpheus VME) 的 proxy 無法透過 PowerShell 或 REST API 讀取，因此不會顯示。",
   "The vSphere inventory was read, but it has no VM-to-host relation; component hosts not matched (use the PowerShell version or --placement-csv)":
@@ -405,8 +407,8 @@ let collapsed = null;
 const openSobr = new Set();
 const TIERS = [["extents", "Performance tier"], ["capacity", "Capacity tier"], ["archive", "Archive tier"]];
 // Proxies and repositories that no job uses and that hold no backups. A SOBR in use also uses its extents
-// and tiers; a gateway server is in use when its repository is. WAN accelerators and Cloud Connect service
-// providers are not checked (the model does not record which jobs use them).
+// and tiers; a gateway server is in use when its repository is. WAN accelerators, Cloud Connect service
+// providers and plug-in platform workers are not checked (the model does not record which jobs use them).
 const UNUSED = (() => {
   if (MODEL.vbr?.jobsUnavailable) return new Set();   // jobs not (all) read: "not used by any job" is unknown
   const used = new Set(), byName = {};
@@ -419,7 +421,7 @@ const UNUSED = (() => {
   MODEL.nodes.filter(n => n.kind === "sobr" && used.has(n.id)).forEach(n => TIERS.forEach(([k]) => (n[k] || []).forEach(id => used.add(id))));
   links.filter(l => l.kind === "gateway" && used.has(l.target)).forEach(l => used.add(l.source));
   return new Set(MODEL.nodes.filter(n => ["proxy", "repo", "sobr", "object"].includes(n.kind) && !used.has(n.id)
-    && !/^(WAN accelerator|Cloud Connect)/.test(n.sub || "")).map(n => n.id));
+    && !/^(WAN accelerator|Cloud Connect)/.test(n.sub || "") && !/ worker$/.test(n.sub || "")).map(n => n.id));
 })();
 const hasTiers = n => n.kind === "sobr" && TIERS.some(([k]) => (n[k] || []).some(id => MODEL.nodes.some(x => x.id === id)));
 // Hosts of a collapsed cluster -> the cluster card's id; the cluster cards themselves

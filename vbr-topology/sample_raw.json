@@ -165,6 +165,17 @@
       "isDisabled": false,
       "isOnline": true,
       "isOutOfDate": true
+    },
+    {
+      "id": "pvw-1",
+      "name": "pve-worker01",
+      "type": "PVE",
+      "description": "",
+      "hostId": "pve-host-1",
+      "hostName": "pve01.corp.local",
+      "isDisabled": false,
+      "isOnline": false,
+      "isOutOfDate": false
     }
   ],
   "repositories": [

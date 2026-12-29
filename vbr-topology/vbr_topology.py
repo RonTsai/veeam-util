@@ -1036,6 +1036,11 @@ APP_PLUGIN_JOB_TYPES = {"mssqlbackuppolicy": "Microsoft SQL Backup", "oraclerman
 # What the console's type leaves out, shown under it
 JOB_TYPE_DETAILS = {"filebackupcopy": "File share", "surebackupcontentscan": "Content scan"}
 # Plug-in platform servers in REST 1.3-rev2+ (HPE Morpheus VME is not in the REST API)
+# Proxy card subtitles by REST proxy type. Plug-in platform workers (NutanixAHV, PVE, HpeVme) are listed only in
+# /proxies/states, not in /proxies
+PROXY_LABELS = {"ViProxy": "VMware backup proxy", "HvProxy": "Hyper-V off-host proxy",
+                "GeneralPurposeProxy": "General-purpose proxy", "NutanixAHV": "Nutanix AHV worker",
+                "PVE": "Proxmox VE worker", "HpeVme": "HPE Morpheus VME worker"}
 PLUGIN_SERVER_TYPES = {"ProxmoxNode": "Proxmox VE", "ProxmoxCluster": "Proxmox VE",
                        "NutanixCluster": "Nutanix AHV", "PrismCentral": "Nutanix AHV"}
 PLUGIN_JOB_TYPES = {"proxmoxbackupjob": "Proxmox VE", "nutanixahvbackupjob": "Nutanix AHV",
@@ -1511,10 +1516,7 @@ def build_model(raw, csv_rows=()):
         srv = p.get("server") or {}
         hid = srv.get("hostId")
         used_hosts.add(hid)
-        label = {"ViProxy": "VMware backup proxy", "HvProxy": "Hyper-V off-host proxy",
-                 "GeneralPurposeProxy": "General-purpose proxy",
-                 # Plug-in platform workers: in EProxyType since REST 1.3-rev2, but not returned on v13.1
-                 "NutanixAHV": "Nutanix AHV worker", "PVE": "Proxmox VE worker"}.get(t, t)
+        label = PROXY_LABELS.get(t, t)
         # General-purpose proxies are named after their server, as in PowerShell (REST calls them "Backup Proxy")
         name = (host_name(hid) if t == "GeneralPurposeProxy" else None) or p.get("name") or host_name(hid) or "proxy"
         st = proxy_states.get(p["id"]) or {}
@@ -1524,6 +1526,19 @@ def build_model(raw, csv_rows=()):
                  details={"Type": t, "Host": host_name(hid), "Transport mode": srv.get("transportMode"),
                           "Max tasks": srv.get("maxTaskCount"), "Status": status, "Components": comps,
                           "Description": p.get("description"), "_ptype": t})
+        warnings.extend(proxy_warnings(name, status, comps))
+    # Plug-in platform workers: /proxies does not return them (v13.1, v13.2), /proxies/states does (name, host,
+    # state). No job or backup names its worker, so their cards have no data-flow links
+    proxy_ids = {p.get("id") for p in raw.get("proxies") or []}
+    workers = [st for st in raw.get("proxyStates") or [] if st.get("id") and st["id"] not in proxy_ids]
+    for st in workers:
+        t = st.get("type") or ""
+        status = proxy_status(st.get("isDisabled"), st.get("isOnline"))
+        comps = {True: "Out of date", False: "Up to date"}.get(st.get("isOutOfDate"))
+        name = st.get("name") or st.get("hostName") or "worker"
+        add_node(st["id"], "proxy", name, PROXY_LABELS.get(t, f"{t} worker" if t else "Worker"), badges=["M"],
+                 details={"Type": t, "Host": st.get("hostName"), "Status": status, "Components": comps,
+                          "Description": st.get("description"), "_ptype": t})
         warnings.extend(proxy_warnings(name, status, comps))
 
     # ---- WAN accelerators
@@ -2018,7 +2033,10 @@ def build_model(raw, csv_rows=()):
                 l[end] = sb
                 links[(l["source"], l["target"])] = l
 
-    if any(n["kind"] == "ext_host" for n in nodes.values()):
+    if workers:
+        warnings.append("Plug-in platform workers (Proxmox VE, Nutanix AHV, HPE Morpheus VME) are shown from "
+                        "/proxies/states without data-flow links: the REST API does not say which jobs use them.")
+    elif any(n["kind"] == "ext_host" for n in nodes.values()):
         warnings.append("Proxies of plug-in platforms (Proxmox VE, Nutanix AHV, HPE Morpheus VME) cannot be read "
                         "through PowerShell or the REST API and are not shown.")
 

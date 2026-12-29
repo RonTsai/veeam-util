@@ -22,9 +22,10 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
 
 **Both collectors**
 
-- The proxies (workers) of plug-in platforms are not shown: PowerShell does not expose them
-  (`GetChilds()` / `GetSubHosts()` return nothing), and REST lists `NutanixAHV` and `PVE` in `EProxyType`
-  but `/proxies` returns none of them (also with REST 1.3-rev3 on VBR v13.2).
+- The proxies (workers) of plug-in platforms: PowerShell does not show them, it does not expose them
+  (`GetChilds()` / `GetSubHosts()` return nothing). Python shows them from `/proxies/states` (name, host, state;
+  types `PVE`, `HpeVme`, `NutanixAHV`), which lists them although `/proxies` does not (VBR v13.1 and v13.2), but
+  without data-flow links: no job or backup in the REST API names its worker.
 - Storage copy jobs (HPE StoreOnce Catalyst Copy, Dell Data Domain Managed File Replication) are not listed.
 - Application plug-in jobs (Microsoft SQL Server, Oracle RMAN, SAP HANA, MongoDB, SAP backint): Python lists them
   only with REST 1.3-rev3 (VBR v13.2), from `/jobs/states`: name, type, state, last run, repository, and as objects
@@ -196,6 +197,10 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   reads `/api/v1/backupInfrastructure/proxies/states`; PowerShell reads `IsDisabled` (`IsEnabled` for
   general-purpose and CDP proxies) and the server's `IsUnavailable`, and shows Components as "Not readable with
   PowerShell". PowerShell's `Disabled` detail of VMware and CDP proxies is now part of Status.
+- Python: plug-in platform workers (Proxmox VE, HPE Morpheus VME, Nutanix AHV), from `/proxies/states`, which
+  lists them although `/proxies` does not: a card in Backup proxies with their host and state, without data-flow
+  links (the REST API does not say which jobs use them) and never marked as not used. Its warning about
+  plug-in platform proxies says so instead of "cannot be read through PowerShell or the REST API".
 
 ### Changed
 
