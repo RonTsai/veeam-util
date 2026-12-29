@@ -373,7 +373,7 @@ function icon(kind, sub) {
       <path d="M22 8h10v10M8 22v10h10" fill="none" stroke="#fff" stroke-width="2.4"/>`;
     case "vi_host": case "hv_host": case "ext_host": {
       const lbl = kind === "hv_host" ? "Hyper-V" : kind === "vi_host" ? (/^vCenter/.test(sub) ? "vCenter" : /^vSphere cluster/.test(sub) ? "Cluster" : "ESXi")
-        : /^Proxmox/.test(sub) ? "Proxmox" : /^Nutanix/.test(sub) ? "AHV" : /Morpheus/.test(sub) ? "VME" : "Plug-in";
+        : /^(Proxmox|PVE cluster)/.test(sub) ? "Proxmox" : /^Scale Computing/.test(sub) ? "Scale" : /^Nutanix/.test(sub) ? "AHV" : /Morpheus/.test(sub) ? "VME" : "Plug-in";
       let chips = "";
       for (let i = 0; i < 4; i++) chips += `<rect x="${i*11}" y="0" width="9" height="9" rx="1.5" fill="${d}"/>`;
       return chips + `<rect x="0" y="12" width="42" height="14" rx="2" fill="${g}"/>

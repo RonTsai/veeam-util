@@ -1145,7 +1145,8 @@ PLUGIN_JOB_TYPES = {"proxmoxbackupjob": "Proxmox VE", "nutanixahvbackupjob": "Nu
 # Plug-in platform IDs (backups' platformId; the PowerShell collector uses the same IDs)
 PLUGIN_PLATFORM_IDS = {"799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2": "Nutanix AHV",
                        "01208ee8-47fe-4ea8-8727-5115874da1ad": "Proxmox VE",
-                       "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52": "HPE Morpheus VME"}
+                       "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52": "HPE Morpheus VME",
+                       "39ab72e7-618a-4b07-b1eb-934f59c4d2fa": "Scale Computing HyperCore"}
 PLUGIN_JOB_LABELS = {"Nutanix AHV": "Nutanix AHV Backup", "Proxmox VE": "Proxmox VE Backup",
                      "HPE Morpheus VME": "HPE Morpheus VME Backup"}
 # Backup platforms (platformName) -> the wording of the VBR console's Backups view
@@ -1609,11 +1610,17 @@ def build_model(raw, csv_rows=()):
     pve_vm = {}
     # The REST API names Proxmox VE hosts only as workers' hosts (and --pve): a card named after the PVE node gets
     # that full name when its short name is the node's (pve01 -> pve01.corp.local)
-    pve_full = {}
+    # A node VBR knows by its IP is named by its IP, and so are the other nodes
+    # of its cluster (VBR registers the nodes of a cluster alike)
+    pve_full, pve_ips = {}, set()
     for x in [st.get("hostName") for st in raw.get("proxyStates") or [] if st.get("type") == "PVE"] + list(raw.get("pve") or {}):
-        if x and not _is_ip(re.sub(r":\d+$", "", x)):
-            pve_full.setdefault(_lc(re.sub(r":\d+$", "", x)).split(".")[0], re.sub(r":\d+$", "", x))
+        x = re.sub(r":\d+$", "", x or "")
+        if x and _is_ip(x):
+            pve_ips.add(x)
+        elif x:
+            pve_full.setdefault(_lc(x).split(".")[0], x)
     for pc in pve_inventory(raw):
+        by_ip = any(pn["ip"] in pve_ips for pn in pc["nodes"])
         card_of = {}
         for pn in pc["nodes"]:
             keys = {_lc(x) for x in (pn["name"], pn["ip"]) if x}
@@ -1621,7 +1628,7 @@ def build_model(raw, csv_rows=()):
                          and (_lc(n["name"]) in keys or _lc(n["name"]).split(".")[0] in keys)), None)
             if not card:
                 card = add_node(f"pve:{_lc(pc['cluster'] or pc['address'])}:{_lc(pn['name'])}", "ext_host",
-                                pve_full.get(_lc(pn["name"]), pn["name"]),
+                                pve_full.get(_lc(pn["name"])) or (pn["ip"] if by_ip and pn["ip"] else pn["name"]),
                                 "Proxmox VE · Source host", details={"Type": "ProxmoxNode", "Platform": "Proxmox VE"})
             ver = pn.get("version") or pc["version"]
             if ver:

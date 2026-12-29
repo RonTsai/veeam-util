@@ -215,8 +215,10 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   clusters are told apart by the VM ID at the end of VBR's object ID (`v2:...:<VM ID>`), else (PowerShell) by the
   cluster the job names as its source; when neither settles it, the VM is not matched. Python, which gets no
   plug-in hosts from the VBR REST API on older versions, draws the nodes from the Proxmox VE API, named as VBR names
-  the worker's host when the short names match; it also places a Proxmox VE worker on the node its VM runs on
+  the worker's host when the short names match, or by their IP when VBR knows a node of that cluster by its IP; it also places a Proxmox VE worker on the node its VM runs on
   ("Proxmox VE: <node>") instead of where its host runs. A node that cannot be read adds a warning; the scan goes on.
+
+- Both: Scale Computing HyperCore hosts (platform ID `39ab72e7-...`) are named as such instead of "Plug-in platform".
 
 ### Changed
 

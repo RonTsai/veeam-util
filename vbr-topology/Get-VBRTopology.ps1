@@ -368,6 +368,7 @@ $PluginPlatforms = @{
     "01208ee8-47fe-4ea8-8727-5115874da1ad" = "Proxmox VE"
     "799a5a3e-ae1e-4eaf-86eb-8a9acc2670e2" = "Nutanix AHV"
     "2d470d24-b6bb-4fa3-b7ff-f0fc1137ca52" = "HPE Morpheus VME"
+    "39ab72e7-618a-4b07-b1eb-934f59c4d2fa" = "Scale Computing HyperCore"
 }
 # "VMware ESXi 8.0.3 build-25595708" -> Product / Version / Build
 function Get-ViVersion($Server) {
