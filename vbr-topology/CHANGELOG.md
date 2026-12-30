@@ -124,8 +124,8 @@ Current as of v1.14.3 (checked on VBR v13.1, REST API 1.3-rev2, and VBR v13.2, R
   VME are not read from their own APIs. Python reads only the clusters of the workers' hosts (the VBR REST API lists
   no other Proxmox VE hosts): give the others with `--pve`.
 - Plug-in platform jobs (Nutanix AHV, Proxmox VE, HPE Morpheus VME): PowerShell reads their retention and GFS
-  from `Get-VBRJob`; the VBR console may fail to open these jobs' settings, so the values could not be checked
-  against it.
+  from `Get-VBRJob`. The Windows console opens these jobs' settings in the VBR web UI (Properties goes there); the
+  values have not been compared with it yet. Their objects and last result were checked there (Proxmox VE, VBR v13.2).
 - A plug-in host whose platform ID the report does not know shows as "Plug-in platform". `Get-VBRServer` can
   return such hosts although the console lists them under no platform (for example after a plug-in was
   removed).
